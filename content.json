@@ -447,8 +447,8 @@
     "adminIds": [
       "8610077639"
     ],
-    "apiBase": "",
-    "botUsername": "",
+    "apiBase": "https://quiet-hour-bot.mezhdu-delom.workers.dev",
+    "botUsername": "mezhdu_delom_magazine_bot",
     "github": {
       "owner": "mezhdudel",
       "repo": "mezhdu-delom",
