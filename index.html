@@ -1,0 +1,2918 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Между делом — цифровой журнал</title>
+
+<!-- Telegram Mini App SDK -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+<!-- Шрифты: Literata (заголовки и текст) + Manrope (служебный гротеск, подзаголовок и подписи) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,300;0,7..72,400;0,7..72,500;1,7..72,300;1,7..72,400&family=Manrope:wght@200;300;400;500;600&display=swap" rel="stylesheet">
+
+<style>
+/* ============================================================
+   ТИХИЙ ЧАС · четвёртая редакция — «камень»
+   Монохром: тёплый серый лист, графитовый текст, ни одного
+   цветного акцента. Тонкий разреженный гротеск в мастхеде,
+   литературный сериф Literata в тексте. Максимум воздуха.
+   ============================================================ */
+
+:root {
+  --paper:    #F3F2EF;                 /* тёплый камень */
+  --ink:      #232220;                 /* графит */
+  --muted:    rgba(35,34,32,.64);
+  --soft:     rgba(35,34,32,.48);      /* самый тихий серый */
+  --hairline: rgba(35,34,32,.16);
+  --rail:     rgba(35,34,32,.24);      /* дорожка прогресса */
+  --tabbg:    rgba(243,242,239,.97);
+  --display:  "Literata", Georgia, "Times New Roman", serif;
+  --text:     "Manrope", -apple-system, "Segoe UI", Roboto, sans-serif;
+  --serif:    "Literata", Georgia, serif;
+  --read-scale: 1;
+  --font-base: 1;                        /* масштаб типографики по ширине экрана */
+  --font-k: 1;                           /* выбор читателя: мелкий / обычный / крупный */
+  --col: 560px;                          /* ширина колонки журнала */
+  --gutter: clamp(18px, 5vw, 40px);      /* поля по бокам */
+  --type: calc(var(--font-base) * var(--font-k));  /* общий масштаб типографики */
+}
+
+/* широкие экраны: колонка и типографика растут вместе с окном */
+@media (min-width: 700px)  { :root { --col: 620px; --font-base: 1.05; } }
+@media (min-width: 1280px) { :root { --col: 680px; --font-base: 1.1;  } }
+
+/* выбранный размер сразу пересчитывает всю типографику */
+html[data-font="s"] { --font-k: .9; }
+html[data-font="l"] { --font-k: 1.14; }
+
+html[data-theme="dark"] {
+  --paper:    #161614;
+  --ink:      #D9D7D0;
+  --muted:    rgba(217,215,208,.78);
+  --soft:     rgba(217,215,208,.60);
+  --hairline: rgba(217,215,208,.18);
+  --rail:     rgba(217,215,208,.24);
+  --tabbg:    rgba(22,22,20,.97);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--text);
+  font-size: 16px;
+  line-height: 1.7;
+  min-height: 100vh;
+  min-height: 100dvh;   /* на телефоне — без учёта адресной строки */
+  -webkit-font-smoothing: antialiased;
+  transition: background .3s ease, color .3s ease;
+}
+
+::selection { background: var(--muted); color: var(--paper); }
+
+#app {
+  max-width: var(--col);
+  margin: 0 auto;
+  padding: 38px var(--gutter) calc(150px + env(safe-area-inset-bottom));
+}
+
+.screen { display: none; }
+.screen.active { display: block; animation: fade .45s ease both; }
+
+@keyframes fade { from { opacity: 0; } }
+
+/* ---------- служебная типографика ---------- */
+
+.label {
+  font-family: var(--text);
+  font-size: calc(10px * var(--font-k));
+  font-weight: 500;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.kicker {
+  font-family: var(--text);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.meta {
+  font-family: var(--text);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.hr { border: 0; border-top: 1px solid var(--hairline); }
+
+/* ---------- шапка ---------- */
+
+.folio {
+  display: flex;
+  flex-wrap: wrap;                       /* крупный шрифт — вторая подпись уходит на новую строку */
+  justify-content: space-between;
+  align-items: center;
+  gap: 2px 14px;
+  padding: 12px 2px 18px;
+}
+
+.masthead {
+  font-family: var(--text);
+  font-weight: 200;                        /* тончайший гротеск */
+  font-size: calc(clamp(20px, 6.6vw, 30px) * var(--font-k));
+  letter-spacing: .3em;                    /* широкая разрядка */
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--ink);
+  line-height: 1;
+  margin: 66px 0 0;
+  text-indent: .3em;                      /* компенсация разрядки, чтобы строка стояла по центру */
+}
+
+.tagline {
+  font-family: var(--text);
+  font-style: normal;
+  font-weight: 300;
+  font-size: calc(16px * var(--type));
+  line-height: 1.75;
+  letter-spacing: .025em;
+  text-align: center;
+  color: var(--muted);
+  max-width: 38ch;
+  margin: 16px auto 0;
+}
+
+/* ---------- лента ---------- */
+
+.feed-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 14px;
+  padding: 14px 2px;
+  border-top: 1px solid var(--hairline);
+  margin-top: 64px;
+}
+
+.post {
+  padding: 40px 2px 40px;
+  border-bottom: 1px solid var(--hairline);
+  cursor: pointer;
+}
+
+.post:active { opacity: .55; }
+
+.post-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 14px;
+}
+
+.post-title {
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: calc(23px * var(--type) * var(--read-scale));
+  line-height: 1.28;
+  letter-spacing: -.005em;
+  margin-bottom: 14px;
+  max-width: 30ch;
+}
+
+.post-preview {
+  font-family: var(--text);
+  font-size: calc(14.5px * var(--type) * var(--read-scale));
+  line-height: 1.72;
+  color: var(--muted);
+  max-width: 46ch;
+}
+
+.post-preview .fade { color: var(--soft); }
+
+/* подпись в самом низу страницы */
+.site-foot {
+  font-family: var(--text);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: .18em;
+  color: var(--soft);
+  text-align: center;
+  margin-top: 88px;
+  margin-bottom: -70px;   /* подпись стоит у самого низа, над нижней панелью */
+  padding-top: 22px;
+  border-top: 1px solid var(--hairline);
+}
+
+.colophon {
+  font-family: var(--text);
+  font-weight: 400;
+  font-size: calc(12.5px * var(--type));
+  letter-spacing: .045em;
+  color: var(--soft);
+  text-align: center;
+  margin-top: 72px;
+  line-height: 1.9;
+}
+
+/* ---------- выбор темы ---------- */
+
+.prefs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  margin-top: 20px;
+  padding: 0 2px;
+}
+
+.theme-switch {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 2px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  padding: 3px;
+}
+
+.theme-switch button {
+  font-family: var(--text);
+  font-size: calc(10px * var(--font-k));
+  font-weight: 600;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 11px 12px 10px;
+  cursor: pointer;
+  transition: color .25s ease, background .25s ease;
+}
+
+.theme-switch button[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--ink);
+}
+
+/* на узком экране подписи шапки разряжены чуть меньше, чтобы шли в одну строку */
+@media (max-width: 380px) {
+  .folio .label { letter-spacing: .14em; white-space: nowrap; }
+}
+
+/* на широкой колонке меряем строку чуть шире, чтобы текст не жался влево */
+@media (min-width: 1280px) {
+  .article-body p, .post-preview, .comment-text { max-width: 54ch; }
+  .article-dek { max-width: 46ch; }
+  .post-title { max-width: 34ch; }
+}
+
+/* десктоп: лента в две колонки, а читательские экраны — узкой колонкой по центру */
+@media (min-width: 1100px) {
+  :root { --col: 1080px; --font-base: 1.06; }
+
+  #feed, #search-results, #fav-posts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 56px;
+    align-content: start;
+  }
+
+  #screen-article, #screen-settings {
+    max-width: 680px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  /* строка оформления и поиск идут по той же ширине, что и линейки ленты */
+  .tagline { max-width: 50ch; }
+  #search-note { max-width: 680px; }
+  #menu .sheet-panel { max-width: 680px; }
+
+  .masthead { font-size: calc(clamp(30px, 3.2vw, 46px) * var(--font-k)); }
+  .feed-head { margin-top: 56px; }
+}
+
+@media (min-width: 1700px) {
+  :root { --col: 1280px; --font-base: 1.12; }
+}
+
+/* телефон в альбомной ориентации: меньше воздуха сверху, чтобы влезло больше текста */
+@media (max-height: 520px) {
+  #app { padding-top: 22px; }
+  .masthead { margin-top: 30px; }
+  .feed-head { margin-top: 40px; }
+}
+
+/* ---------- статья ---------- */
+
+.back-link {
+  display: inline-block;
+  font-family: var(--text);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-decoration: none;
+  margin: 4px 0 46px;
+}
+
+.back-link:active { color: var(--ink); }
+
+.article-kicker {
+  display: block;
+  margin-bottom: 16px;
+}
+
+.article-title {
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: calc(clamp(28px, 8.6vw, 36px) * var(--type) * var(--read-scale));
+  line-height: 1.16;
+  margin-bottom: 16px;
+  max-width: 26ch;
+  text-wrap: balance;
+}
+
+.article-dek {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: calc(17px * var(--type) * var(--read-scale));
+  line-height: 1.6;
+  color: var(--muted);
+  max-width: 40ch;
+  margin-bottom: 26px;
+}
+
+.article-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-bottom: 34px;
+}
+
+.article-meta .meta { white-space: nowrap; }
+
+.article-body p {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: calc(16.5px * var(--type) * var(--read-scale));
+  line-height: 1.78;
+  margin-bottom: 28px;
+  max-width: 46ch;
+}
+
+.article-body p.dropcap::first-letter {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 3.1em;
+  line-height: .8;
+  float: left;
+  padding: 2px 10px 0 0;
+  color: var(--muted);
+}
+
+.pullquote {
+  font-family: var(--serif);
+  font-weight: 300;
+  font-size: calc(21px * var(--type) * var(--read-scale));
+  line-height: 1.5;
+  text-align: center;
+  padding: 28px 12px;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  margin: 38px 0;
+  max-width: 30ch;
+  margin-left: auto;
+  margin-right: auto;
+  color: var(--ink);
+}
+
+.endmark {
+  width: 4px; height: 4px;
+  border-radius: 50%;
+  background: var(--soft);
+  margin: 44px auto 6px;
+}
+
+/* «читать ещё» */
+
+.more-head {
+  padding: 14px 2px;
+  border-top: 1px solid var(--hairline);
+  margin-top: 44px;
+}
+
+.more-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 22px 2px;
+  border-bottom: 1px solid var(--hairline);
+  cursor: pointer;
+}
+
+.more-row:active { opacity: .55; }
+
+.more-title {
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: calc(18.5px * var(--type) * var(--read-scale));
+  line-height: 1.25;
+}
+
+/* ---------- музыкальный раздел ---------- */
+
+.player {
+  padding: 26px 2px 10px;
+}
+
+.player-title {
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 22px;
+  line-height: 1.3;
+  min-height: 1.3em;
+  margin-bottom: 20px;
+}
+
+.player-line {
+  height: 2px;
+  background: var(--rail);
+  position: relative;
+}
+
+.player-fill {
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 0;
+  background: var(--ink);
+}
+
+.player-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 18px;
+}
+
+.player-times {
+  display: flex;
+  gap: 18px;
+}
+
+.pp {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px; height: 46px;
+  border: 1px solid var(--hairline);
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  margin: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pp:active { opacity: .55; }
+
+.pp-play {
+  display: block;
+  width: 0; height: 0;
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
+  border-left: 13px solid var(--ink);
+  margin-left: 4px;
+}
+
+.pp-pause {
+  display: none;
+  width: 12px; height: 16px;
+  border-left: 3px solid var(--ink);
+  border-right: 3px solid var(--ink);
+}
+
+.player.playing .pp-play  { display: none; }
+.player.playing .pp-pause { display: block; }
+
+.track-row {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding: 20px 2px;
+  border-bottom: 1px solid var(--hairline);
+  cursor: pointer;
+}
+
+.track-row:active { opacity: .55; }
+
+.track-idx {
+  font-family: var(--text);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .14em;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.track-title {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 18px;
+  line-height: 1.3;
+  color: var(--muted);
+  flex: 1;
+}
+
+.track-row.active .track-title {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.track-row.active .track-idx { color: var(--ink); }
+
+.track-dur {
+  font-family: var(--text);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: .14em;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- нижняя навигация ---------- */
+
+.tabbar {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  max-width: var(--col);
+  margin: 0 auto;
+  border-left: 1px solid var(--hairline);
+  border-right: 1px solid var(--hairline);
+  display: flex;
+  justify-content: space-around;
+  background: var(--tabbg);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-top: 1px solid var(--hairline);
+  padding-bottom: env(safe-area-inset-bottom);
+  z-index: 10;
+}
+
+.tabbar button {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font-family: var(--text);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 20px 8px 16px;
+  letter-spacing: .16em;
+  white-space: nowrap;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.tabbar button.active { color: var(--ink); }
+
+/* ============================================================
+   ДОПОЛНЕНИЯ: избранное и правка.
+   Те же токены, те же шрифты, ни одного нового цвета.
+   ============================================================ */
+
+.tagline.tight { margin-top: 12px; }
+
+.listen-head { margin-top: 26px; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  font-family: var(--text);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--hairline);
+  padding: 13px 18px;
+  cursor: pointer;
+  text-decoration: none;
+  line-height: 1;
+  text-align: center;
+}
+.btn:active { opacity: .55; }
+.btn.solid { border-color: var(--ink); }
+.btn.ghost { border-color: transparent; border-bottom: 1px solid var(--hairline); padding: 8px 0; min-height: 0; }
+.btn.quiet { color: var(--muted); }
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  padding: 20px 2px;
+  align-items: center;
+}
+
+.field { display: block; margin: 0 0 20px; }
+.field > span {
+  display: block;
+  font-family: var(--text);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.field input,
+.field textarea,
+.field select {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--ink);
+  font-family: var(--text);
+  font-size: 15px;
+  line-height: 1.5;
+  padding: 6px 0;
+  outline: none;
+  border-radius: 0;
+}
+.field textarea {
+  font-family: var(--serif);
+  font-size: 16px;
+  line-height: 1.7;
+  border: 1px solid var(--hairline);
+  padding: 12px;
+  min-height: 96px;
+  resize: vertical;
+}
+.field select { appearance: none; -webkit-appearance: none; }
+.field input:focus,
+.field textarea:focus,
+.field select:focus { border-color: var(--ink); }
+.field input[type="file"] { display: none; }
+
+.subhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 14px 2px;
+  border-top: 1px solid var(--hairline);
+  margin-top: 34px;
+}
+
+.hint {
+  font-family: var(--text);
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--soft);
+  margin: -4px 0 18px;
+  max-width: 46ch;
+}
+
+.attach-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 18px 2px;
+  border-bottom: 1px solid var(--hairline);
+  text-decoration: none;
+  color: var(--ink);
+}
+.attach-row:active { opacity: .55; }
+.attach-name {
+  font-family: var(--display);
+  font-size: 17px;
+  line-height: 1.3;
+}
+.attach-row .meta { white-space: nowrap; }
+
+.block {
+  border: 1px solid var(--hairline);
+  padding: 14px 14px 6px;
+  margin-bottom: 14px;
+}
+.block .field { margin-bottom: 12px; }
+.block .field textarea { min-height: 78px; }
+
+.empty {
+  font-family: var(--text);
+  font-weight: 400;
+  font-size: 13px;
+  letter-spacing: .02em;
+  color: var(--soft);
+  padding: 26px 2px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 84px;
+  transform: translateX(-50%);
+  max-width: 80vw;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--text);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  text-align: center;
+  padding: 13px 20px;
+  z-index: 40;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s ease;
+}
+.toast.show { opacity: 1; }
+
+.pick-row { border-bottom: 1px solid var(--hairline); }
+.pick-row .track-row { border-bottom: 0; }
+
+/* ============================================================
+   ПОИСК, НАСТРОЙКИ, МЕНЮ, ПУБЛИКАЦИЯ
+   Те же токены и шрифты.
+   ============================================================ */
+
+.search-input {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: calc(21px * var(--type) * var(--read-scale));
+  line-height: 1.3;
+  padding: 12px 2px;
+  outline: none;
+  border-radius: 0;
+}
+.search-input::placeholder { color: var(--soft); }
+.search-input:focus { border-color: var(--ink); }
+
+.prefs + .prefs { margin-top: 20px; }
+
+/* три кнопки размера шрифта должны влезать в одну строку на узком экране */
+#screen-settings .prefs .theme-switch button {
+  letter-spacing: .1em;
+  padding: 11px 9px 10px;
+}
+
+
+.post-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.fav-toggle {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font-size: 17px;
+  line-height: 1;
+  color: var(--soft);
+  padding: 2px 2px 2px 10px;
+}
+.fav-toggle[aria-pressed="true"] { color: var(--ink); }
+
+.article-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 2px 0 42px;
+}
+.article-bar .back-link {
+  margin: 0;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.art-logo {
+  font-family: var(--text);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: center;
+  flex: 1;
+}
+
+.art-actions { display: flex; gap: 8px; }
+
+.icon-btn {
+  background: none;
+  border: 1px solid var(--hairline);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+  padding: 7px 9px;
+  min-width: 42px;
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.icon-btn[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.icon-btn:active { opacity: .55; }
+
+.article-tag { color: var(--soft); }
+
+.engage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 44px;
+}
+.engage .btn { flex: 1 1 auto; }
+.engage .btn[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.comments { margin-top: 8px; }
+.comments .feed-head { margin-top: 40px; }
+.comment {
+  padding: 18px 2px;
+  border-bottom: 1px solid var(--hairline);
+}
+.comment-author {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.comment-text {
+  font-family: var(--serif);
+  font-size: calc(15.5px * var(--type));
+  line-height: 1.72;
+  max-width: 46ch;
+}
+
+/* меню «Ещё» */
+.sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: none;
+}
+.sheet.open { display: block; }
+.sheet-bg { position: absolute; inset: 0; background: rgba(0,0,0,.3); }
+.sheet-panel {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  max-width: var(--col);
+  margin: 0 auto;
+  background: var(--paper);
+  border-top: 1px solid var(--hairline);
+  padding: 8px var(--gutter) calc(26px + env(safe-area-inset-bottom));
+}
+.sheet-panel button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  padding: 19px 2px;
+  font-family: var(--text);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--ink);
+  cursor: pointer;
+}
+.sheet-panel button:last-child { border-bottom: 0; color: var(--muted); }
+</style>
+</head>
+
+<body>
+<div id="app">
+
+  <!-- ================= ГЛАВНАЯ ================= -->
+  <section id="screen-cover" class="screen active">
+
+    <div class="folio">
+      <span class="label" id="cover-folio-left"></span>
+      <span class="label" id="cover-folio-right"></span>
+    </div>
+
+    <h1 class="masthead" id="masthead"></h1>
+
+    <p class="tagline" id="tagline"></p>
+
+    <div class="feed-head">
+      <span class="label" id="feed-label"></span>
+    </div>
+
+    <div id="feed"></div>
+  </section>
+
+  <!-- ================= ИЗБРАННОЕ ================= -->
+  <section id="screen-favorites" class="screen">
+    <div class="folio">
+      <span class="label" id="fav-folio">Избранное</span>
+      <span class="label" id="fav-count"></span>
+    </div>
+
+    <p class="tagline" id="fav-note"></p>
+
+    <div class="feed-head">
+      <span class="label" id="fav-posts-label">Сохранённые публикации</span>
+      <span class="label" id="fav-posts-count"></span>
+    </div>
+
+    <div id="fav-posts"></div>
+
+    <div class="feed-head">
+      <span class="label" id="fav-list-label">Мои треки</span>
+      <span class="label" id="fav-src"></span>
+    </div>
+
+    <div id="fav-list"></div>
+
+    <div id="fav-add"></div>
+  </section>
+
+  <!-- ================= ПОИСК ================= -->
+  <section id="screen-search" class="screen">
+    <div class="folio">
+      <span class="label" id="search-folio">Поиск</span>
+      <span class="label" id="search-count"></span>
+    </div>
+
+    <input class="search-input" id="search-input" type="search" placeholder="Слово или рубрика" autocomplete="off">
+    <p class="tagline tight" id="search-note"></p>
+
+    <div id="search-results"></div>
+  </section>
+
+  <!-- ================= НАСТРОЙКИ ================= -->
+  <section id="screen-settings" class="screen">
+    <div class="folio">
+      <span class="label" id="set-folio">Настройки</span>
+      <span class="label">Между делом</span>
+    </div>
+
+    <div class="prefs">
+      <span class="label" id="set-theme-label">Тема</span>
+      <div class="theme-switch" role="group" aria-label="Тема оформления">
+        <button type="button" data-theme-set="light">Светлая</button>
+        <button type="button" data-theme-set="dark">Тёмная</button>
+      </div>
+    </div>
+
+    <div class="prefs">
+      <span class="label" id="set-font-label">Размер шрифта</span>
+      <div class="theme-switch" role="group" aria-label="Размер шрифта">
+        <button type="button" data-font-set="s">Мелкий</button>
+        <button type="button" data-font-set="m">Обычный</button>
+        <button type="button" data-font-set="l">Крупный</button>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ================= СТАТЬЯ ================= -->
+  <section id="screen-article" class="screen">
+    <div class="article-bar">
+      <a href="#" class="back-link" id="back-link" aria-label="Назад">&larr;</a>
+      <span class="art-logo" id="art-logo">Между делом</span>
+      <span class="art-actions">
+        <button class="icon-btn" id="art-fav" aria-pressed="false" aria-label="В избранное">☆</button>
+        <button class="icon-btn" id="art-share" aria-label="Поделиться">↗</button>
+      </span>
+    </div>
+    <div id="article-content"></div>
+    <div id="article-more"></div>
+  </section>
+
+  <footer class="site-foot">Между делом. Est 2026.</footer>
+
+  <!-- ================= ПРАВКА ================= -->
+  <section id="screen-admin" class="screen">
+    <div class="folio">
+      <span class="label">Правка</span>
+      <span class="label" id="adm-state"></span>
+    </div>
+    <div id="admin-content"></div>
+  </section>
+
+</div>
+
+<!-- ================= НАВИГАЦИЯ ================= -->
+<nav class="tabbar">
+  <button data-screen="screen-cover" class="active">Главная</button>
+  <button data-screen="screen-search">Поиск</button>
+  <button data-screen="screen-favorites">Избранное</button>
+  <button data-menu="1">Ещё</button>
+</nav>
+
+<div class="sheet" id="menu">
+  <div class="sheet-bg" data-menu-close></div>
+  <div class="sheet-panel" role="menu">
+    <button data-screen="screen-settings">Настройки</button>
+    <button data-screen="screen-admin" id="menu-admin" hidden>Правка</button>
+    <button data-menu-close>Закрыть</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   СОСТОЯНИЕ
+   ============================================================ */
+const tg = window.Telegram && window.Telegram.WebApp;
+const isTelegram = !!(tg && tg.platform && tg.platform !== 'unknown');
+
+if (isTelegram) {
+  tg.ready();
+  tg.expand();
+}
+
+/* выбор читателя хранится на устройстве; без выбора — светлая тема */
+const THEME_KEY = 'thc:theme';
+
+function savedTheme() {
+  try {
+    const v = localStorage.getItem(THEME_KEY);
+    return v === 'light' || v === 'dark' ? v : '';
+  } catch (e) { return ''; }
+}
+
+function applyTheme() {
+  document.documentElement.dataset.theme = savedTheme() || 'light';
+  syncTelegramColors();
+  syncThemeSwitch();
+}
+
+function syncThemeSwitch() {
+  const cur = document.documentElement.dataset.theme || 'light';
+  Array.prototype.forEach.call(document.querySelectorAll('[data-theme-set]'), (b) => {
+    b.setAttribute('aria-pressed', b.dataset.themeSet === cur ? 'true' : 'false');
+  });
+}
+
+function setTheme(t) {
+  try { localStorage.setItem(THEME_KEY, t); } catch (e) {}
+  applyTheme();
+}
+
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest ? e.target.closest('[data-theme-set]') : null;
+  if (btn) setTheme(btn.dataset.themeSet);
+});
+
+/* размер шрифта для чтения: мелкий / обычный / крупный */
+const FONT_KEY = 'thc:font';
+
+function savedFont() {
+  try {
+    const v = localStorage.getItem(FONT_KEY);
+    return v === 's' || v === 'm' || v === 'l' ? v : '';
+  } catch (e) { return ''; }
+}
+
+function applyFont() {
+  const f = savedFont();
+  if (f) document.documentElement.dataset.font = f;
+  else document.documentElement.removeAttribute('data-font');
+  syncFontSwitch();
+}
+
+function syncFontSwitch() {
+  const cur = savedFont() || 'm';
+  Array.prototype.forEach.call(document.querySelectorAll('[data-font-set]'), (b) => {
+    b.setAttribute('aria-pressed', b.dataset.fontSet === cur ? 'true' : 'false');
+  });
+}
+
+function setFont(f) {
+  try { localStorage.setItem(FONT_KEY, f); } catch (e) {}
+  applyFont();
+}
+
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest ? e.target.closest('[data-font-set]') : null;
+  if (btn) setFont(btn.dataset.fontSet);
+});
+applyFont();
+
+/* шапка и фон мини-аппа — в цветах макета, а не в цветах темы клиента */
+function syncTelegramColors() {
+  if (!isTelegram) return;
+  const paper = getComputedStyle(document.documentElement).getPropertyValue('--paper').trim();
+  if (!/^#[0-9a-fA-F]{6}$/.test(paper)) return;
+  try { if (tg.setHeaderColor) tg.setHeaderColor(paper); } catch (e) {}
+  try { if (tg.setBackgroundColor) tg.setBackgroundColor(paper); } catch (e) {}
+  try { if (tg.setBottomBarColor) tg.setBottomBarColor(paper); } catch (e) {}
+}
+applyTheme();
+if (isTelegram && tg.onEvent) {
+  tg.onEvent('themeChanged', () => { if (!savedTheme()) applyTheme(); });
+}
+
+function haptic() {
+  if (isTelegram && tg.HapticFeedback) {
+    try { tg.HapticFeedback.selectionChanged(); } catch (e) {}
+  }
+}
+
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const uid = () => Math.random().toString(36).slice(2, 9);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (s) => {
+  s = Math.max(0, Math.floor(s || 0));
+  return Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60);
+};
+const nl2br = (s) => esc(s).replace(/\n/g, '<br>');
+
+let CONTENT = null;   // опубликованный content.json
+let EDIT = null;      // рабочая копия для правки
+let FAVS = [];        // музыкальная библиотека пользователя
+let SAVES = [];       // сохранённые публикации
+let LIKES = [];       // публикации, которым читатель поставил лайк
+let REPOSTS = [];     // публикации, которые читатель репостил
+
+let ADMIN = false;
+let ADMINTAB = 'site';
+let EDITPOSTID = null;
+let DRAFT = false;    // черновик отличается от опубликованного
+let FAV_PICK = null;  // индекс трека поста, для которого выбираем из избранного
+let PENDING_DEL = null; // пост, ожидающий повторного нажатия «Удалить»
+
+const LSKEY = { draft: 'thc:draft', token: 'thc:ghtoken' };
+const session = { pass: sessionStorage.getItem('thc:pass') || '' };
+
+/* ---------- облачное хранилище Telegram с запасным вариантом ----------
+   CloudStorage есть только с Bot API 6.9; в старых клиентах молча уходим в localStorage. */
+const TGCS = (tg && tg.CloudStorage && (!tg.isVersionAtLeast || tg.isVersionAtLeast('6.9'))) ? tg.CloudStorage : null;
+const CS_TIMEOUT = 2500;
+
+function csRace(promise, fallback) {
+  return Promise.race([
+    promise,
+    new Promise(res => setTimeout(() => res(fallback), CS_TIMEOUT))
+  ]);
+}
+
+function csGet(k) {
+  if (!TGCS) return Promise.resolve(localStorage.getItem('cs:' + k));
+  const p = new Promise(res => {
+    try { TGCS.getItem(k, (e, v) => res(e ? localStorage.getItem('cs:' + k) : v)); }
+    catch (e) { res(localStorage.getItem('cs:' + k)); }
+  });
+  return csRace(p, localStorage.getItem('cs:' + k));
+}
+function csSet(k, v) {
+  if (!TGCS) { localStorage.setItem('cs:' + k, v); return Promise.resolve(true); }
+  const p = new Promise(res => {
+    try { TGCS.setItem(k, v, (e, ok) => res(!e)); }
+    catch (e) { res(false); }
+  });
+  return csRace(p, false);
+}
+function csDel(k) {
+  if (!TGCS) { localStorage.removeItem('cs:' + k); return Promise.resolve(true); }
+  const p = new Promise(res => {
+    try { TGCS.removeItem(k, (e, ok) => res(!e)); }
+    catch (e) { res(false); }
+  });
+  return csRace(p, false);
+}
+
+/* локальные файлы, если бот не подключён (только это устройство) */
+function idb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('thc-media', 1);
+    r.onupgradeneeded = () => { try { r.result.createObjectStore('blobs'); } catch (e) {} };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function idbPut(key, blob) {
+  const db = await idb();
+  await new Promise((res, rej) => {
+    const tx = db.transaction('blobs', 'readwrite');
+    tx.objectStore('blobs').put(blob, key);
+    tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+  });
+}
+async function idbGet(key) {
+  const db = await idb();
+  return new Promise((res, rej) => {
+    const tx = db.transaction('blobs', 'readonly');
+    const rq = tx.objectStore('blobs').get(key);
+    rq.onsuccess = () => res(rq.result || null);
+    rq.onerror = () => rej(rq.error);
+  });
+}
+
+function toast(text, ms) {
+  const el = $('#toast');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove('show'), ms || 2600);
+}
+
+function apiBase() {
+  return ((CONTENT && CONTENT.settings && CONTENT.settings.apiBase) || '').replace(/\/+$/, '');
+}
+function botName() {
+  return ((CONTENT && CONTENT.settings && CONTENT.settings.botUsername) || '').replace(/^@/, '');
+}
+function initData() {
+  return (isTelegram && tg.initData) ? tg.initData : '';
+}
+
+/* ============================================================
+   ЗАГРУЗКА КОНТЕНТА
+   ============================================================ */
+async function loadContent() {
+  let data = null;
+  try {
+    const res = await fetch('content.json?t=' + Date.now(), { cache: 'no-store' });
+    if (res.ok) data = await res.json();
+  } catch (e) {}
+  if (!data) {
+    try {
+      const raw = localStorage.getItem(LSKEY.draft);
+      if (raw) data = JSON.parse(raw);
+    } catch (e) {}
+  }
+  if (!data) data = fallbackContent();
+  CONTENT = normalize(data);
+
+  let draft = null;
+  try { draft = JSON.parse(localStorage.getItem(LSKEY.draft) || 'null'); } catch (e) {}
+  DRAFT = !!draft;
+  EDIT = normalize(draft || JSON.parse(JSON.stringify(CONTENT)));
+}
+
+function normalize(c) {
+  c = c || {};
+  c.site = c.site || {};
+  const s = c.site;
+  c.posts = Array.isArray(c.posts) ? c.posts : [];
+  c.posts.forEach(p => {
+    p.id = p.id || uid();
+    p.body = Array.isArray(p.body) ? p.body : [];
+    p.tracks = Array.isArray(p.tracks) ? p.tracks : [];
+    p.files = Array.isArray(p.files) ? p.files : [];
+    p.comments = Array.isArray(p.comments) ? p.comments : [];
+    p.tag = p.tag || '';
+    p.views = parseInt(p.views, 10) || 0;
+    p.likes = parseInt(p.likes, 10) || 0;
+    p.reposts = parseInt(p.reposts, 10) || 0;
+    p.body.forEach(b => { if (b.t !== 'q') b.t = 'p'; });
+    p.music = p.music === true || p.music === 'true';
+  });
+  c.settings = c.settings || {};
+  c.settings.adminIds = (c.settings.adminIds || []).map(String);
+  c.settings.github = c.settings.github || { owner: '', repo: '', branch: 'main', path: 'content.json' };
+  return c;
+}
+
+function fallbackContent() {
+  return {
+    version: 1,
+    site: {
+      title: 'Между делом',
+      folioLeft: 'Независимый журнал',
+      folioRight: 'Декабрь 2026',
+      tagline: 'Культура повседневности.',
+      feedLabel: 'Публикации',
+      favNote: 'Публикации, отложенные для чтения.',
+      savedLabel: 'Сохранённые публикации',
+      favListLabel: 'Мои треки',
+      favTitle: 'Избранное',
+      readMoreLabel: 'Читать ещё',
+      listenLabel: 'Слушать',
+      filesLabel: 'Файлы',
+      viewsLabel: 'просмотров',
+      likesLabel: 'Нравится',
+      commentsLabel: 'Комментарии',
+      commentsEmpty: 'Комментариев пока нет.',
+      repostsLabel: 'Репосты',
+      shareLabel: 'Поделиться',
+      searchTitle: 'Поиск',
+      searchNote: 'По заголовкам, текстам, меткам и рубрикам.',
+      searchPlaceholder: 'Слово или рубрика',
+      settingsTitle: 'Настройки',
+      themeLabel: 'Тема',
+      fontLabel: 'Размер шрифта'
+    },
+    posts: [],
+    settings: { adminIds: [], apiBase: '', botUsername: '', github: { owner: '', repo: '', branch: 'main', path: 'content.json' }, adminHash: '' }
+  };
+}
+
+/* ============================================================
+   РЕНДЕР: ГЛАВНАЯ / ОБО МНЕ
+   ============================================================ */
+const T = (key, def) => {
+  const v = CONTENT.site[key];
+  return (v === undefined || v === null || v === '') ? (def || '') : v;
+};
+
+/* ---------- карточка публикации ---------- */
+function num(n) {
+  return String(Math.max(0, parseInt(n, 10) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+}
+
+function viewsText(p) {
+  const n = parseInt(p.views, 10) || 0;
+  if (!n) return '';
+  return num(n) + ' ' + plural(n, 'просмотр', 'просмотра', 'просмотров');
+}
+
+function isSaved(id) { return SAVES.indexOf(String(id)) >= 0; }
+function isFlagged(list, id) { return list.indexOf(String(id)) >= 0; }
+
+function postCardHTML(p) {
+  const preview = p.preview || firstSentence(p);
+  const saved = isSaved(p.id);
+  return '<article class="post" data-post="' + esc(p.id) + '">' +
+    '<div class="post-top">' +
+      '<span class="kicker">' + esc(p.kicker) + '</span>' +
+      '<span class="meta">' + esc(postMeta(p)) + '</span>' +
+    '</div>' +
+    '<h3 class="post-title">' + esc(p.title) + '</h3>' +
+    '<p class="post-preview">' + esc(preview) + '<span class="fade">…</span></p>' +
+    '<div class="post-foot">' +
+      '<span class="meta">' + esc(viewsText(p)) + '</span>' +
+      (canManage() ? '' :
+        '<button class="fav-toggle" data-save="' + esc(p.id) + '" aria-pressed="' + (saved ? 'true' : 'false') + '" aria-label="В избранное">' + (saved ? '★' : '☆') + '</button>') +
+    '</div>' +
+  '</article>';
+}
+
+function renderCover() {
+  const s = CONTENT.site;
+  document.title = (s.title || 'Между делом') + ' — цифровой журнал';
+  $('#cover-folio-left').textContent = T('folioLeft');
+  $('#cover-folio-right').textContent = T('folioRight');
+  $('#masthead').textContent = T('title');
+  $('#art-logo').textContent = T('title');
+  $('#tagline').textContent = T('tagline');
+  $('#feed-label').textContent = T('feedLabel');
+
+  const feed = $('#feed');
+  feed.innerHTML = CONTENT.posts.length
+    ? CONTENT.posts.map(postCardHTML).join('')
+    : '<div class="empty">Публикаций пока нет.</div>';
+}
+
+/* ---------- поиск ---------- */
+function searchPosts(q) {
+  const s = String(q || '').trim().toLowerCase();
+  const all = CONTENT.posts.slice();
+  if (!s) return all;
+  return all.filter(p => {
+    const hay = [p.kicker, p.tag, p.title, p.dek, p.preview]
+      .concat((p.body || []).map(b => b.text))
+      .join(' ')
+      .toLowerCase();
+    return hay.indexOf(s) >= 0;
+  });
+}
+
+function renderSearch() {
+  $('#search-folio').textContent = T('searchTitle', 'Поиск');
+  $('#search-note').textContent = T('searchNote', 'По заголовкам, текстам, меткам и рубрикам.');
+  const input = $('#search-input');
+  input.placeholder = T('searchPlaceholder', 'Слово или рубрика');
+  const found = searchPosts(input.value);
+  $('#search-count').textContent = found.length + ' ' + plural(found.length, 'публикация', 'публикации', 'публикаций');
+  $('#search-results').innerHTML = found.length
+    ? found.map(postCardHTML).join('')
+    : '<div class="empty">Ничего не нашлось.</div>';
+}
+
+/* ---------- настройки ---------- */
+function renderSettings() {
+  $('#set-folio').textContent = T('settingsTitle', 'Настройки');
+  $('#set-theme-label').textContent = T('themeLabel', 'Тема');
+  $('#set-font-label').textContent = T('fontLabel', 'Размер шрифта');
+  syncThemeSwitch();
+  syncFontSwitch();
+}
+
+/* дата в макете — короткая: «3 дек», без года */
+const MONTH_SHORT = {
+  'января': 'янв', 'февраля': 'фев', 'марта': 'мар', 'апреля': 'апр', 'мая': 'май',
+  'июня': 'июн', 'июля': 'июл', 'августа': 'авг', 'сентября': 'сен', 'октября': 'окт',
+  'ноября': 'ноя', 'декабря': 'дек'
+};
+function fmtDate(s) {
+  return String(s || '')
+    .replace(/(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)/g, m => MONTH_SHORT[m])
+    .replace(/\s+\d{4}\b/g, '')
+    .trim();
+}
+
+function postMeta(p) {
+  const bits = [];
+  if (p.date) bits.push(fmtDate(p.date));
+  return bits.join(' · ');
+}
+
+function firstSentence(p) {
+  const first = (p.body || []).find(b => b.t === 'p');
+  if (!first) return '';
+  let t = String(first.text || '');
+  if (t.length > 190) {
+    t = t.slice(0, 190);
+    const cut = t.lastIndexOf(' ');
+    if (cut > 120) t = t.slice(0, cut);
+    t = t.replace(/[.,;:—-]+$/, '');
+  }
+  return t;
+}
+
+/* ============================================================
+   НАВИГАЦИЯ
+   ============================================================ */
+const screens = $$('.screen');
+const tabs = $$('.tabbar button');
+const MENU_SCREENS = ['screen-settings', 'screen-admin'];
+
+function go(id) {
+  screens.forEach(s => s.classList.toggle('active', s.id === id));
+  tabs.forEach(b => {
+    if (b.dataset.screen) b.classList.toggle('active', b.dataset.screen === id);
+    else b.classList.toggle('active', MENU_SCREENS.indexOf(id) >= 0);
+  });
+  window.scrollTo(0, 0);
+  haptic();
+  closeMenu();
+  if (id !== 'screen-article') Player.stopAll();
+  if (isTelegram && tg.BackButton && id !== 'screen-article') {
+    try { tg.BackButton.hide(); } catch (e) {}
+  }
+  if (id === 'screen-search') renderSearch();
+  if (id === 'screen-settings') renderSettings();
+  if (id === 'screen-favorites') renderFavorites();
+  if (id === 'screen-admin') renderAdmin();
+}
+
+tabs.forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.screen) go(b.dataset.screen);
+  else openMenu();
+}));
+
+/* меню «Ещё» */
+const menuEl = $('#menu');
+function openMenu() { menuEl.classList.add('open'); }
+function closeMenu() { menuEl.classList.remove('open'); }
+
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-menu-close]')) { closeMenu(); return; }
+  const b = e.target.closest('.sheet-panel [data-screen]');
+  if (b) go(b.dataset.screen);
+});
+
+/* ---------- статья ---------- */
+function isMusicPost(p) {
+  return !!p.music || p.kicker === 'Музыка';
+}
+
+function postQueue(post) {
+  return (post.tracks || []).slice();
+}
+
+function renderArticle(post) {
+  Player.stopAll();
+  const first = post.body.find(b => b.t === 'p');
+  const isMusic = isMusicPost(post);
+  const queue = postQueue(post);
+
+  let html =
+    '<span class="kicker article-kicker">' + esc(post.kicker) +
+      (post.tag ? '<span class="article-tag"> · ' + esc(post.tag) + '</span>' : '') + '</span>' +
+    '<h2 class="article-title">' + esc(post.title) + '</h2>' +
+    (post.dek ? '<p class="article-dek">' + esc(post.dek) + '</p>' : '') +
+    '<div class="article-meta">' +
+      '<span class="meta">' + esc(fmtDate(post.date)) + '</span>' +
+      (post.views ? '<span class="meta">' + esc(viewsText(post)) + '</span>' : '') +
+    '</div>';
+
+  if (isMusic) {
+    if (queue.length) html += playerHTML(queue);
+    html +=
+      '<div class="feed-head listen-head"><span class="label">' + esc(T('listenLabel', 'Слушать')) + '</span>' +
+      '<span class="label">' + (queue.length ? queue.length + ' ' + plural(queue.length, 'пьеса', 'пьесы', 'пьес') : 'пусто') + '</span></div>' +
+      tracklistHTML(queue) +
+      /* «В избранное» — кнопка читателя, автору она не нужна */
+      (!canManage() && queue.length
+        ? '<div class="row-actions"><button class="btn quiet" id="save-current">☆ В избранное</button></div>'
+        : '');
+  }
+
+  html += '<div class="article-body" style="padding-top:' + (isMusic && queue.length ? '28px' : (isMusic ? '8px' : '0')) + '">';
+  post.body.forEach(b => {
+    if (b.t === 'p') {
+      const cls = (b === first) ? ' class="dropcap"' : '';
+      html += '<p' + cls + '>' + esc(b.text) + '</p>';
+    } else {
+      html += '<blockquote class="pullquote">' + esc(b.text) + '</blockquote>';
+    }
+  });
+  html += '</div><div class="endmark"></div>';
+
+  if ((post.files || []).length) {
+    html += '<div class="feed-head" style="margin-top:40px"><span class="label">' + esc(T('filesLabel', 'Файлы')) + '</span>' +
+      '<span class="label">' + post.files.length + '</span></div>' +
+      post.files.map(f =>
+        '<a class="attach-row" href="' + esc(f.url) + '" target="_blank" rel="noopener" download>' +
+          '<span class="attach-name">' + esc(f.title || 'Файл') + '</span>' +
+          '<span class="meta">' + esc(f.size || 'скачать') + '</span>' +
+        '</a>').join('');
+  }
+
+  html += '<div class="engage">' +
+    '<button class="btn" data-like aria-pressed="' + (isFlagged(LIKES, post.id) ? 'true' : 'false') + '">' +
+      esc(T('likesLabel', 'Нравится')) + ' · ' + likeCount(post) +
+    '</button>' +
+    '<button class="btn" data-repost aria-pressed="' + (isFlagged(REPOSTS, post.id) ? 'true' : 'false') + '">' +
+      esc(T('repostsLabel', 'Репосты')) + ' · ' + repostCount(post) +
+    '</button>' +
+  '</div>' + commentsHTML(post);
+
+  $('#article-content').innerHTML = html;
+
+  const af = $('#art-fav');
+  if (af) {
+    const on = isSaved(post.id);
+    af.hidden = canManage();
+    af.setAttribute('aria-pressed', on ? 'true' : 'false');
+    af.textContent = on ? '★' : '☆';
+  }
+
+  Player.setQueue(queue);
+  Player.markRows();
+
+  const others = CONTENT.posts.filter(p => p.id !== post.id).slice(0, 2);
+  $('#article-more').innerHTML = others.length
+    ? '<div class="feed-head more-head"><span class="label">' + esc(T('readMoreLabel', 'Читать ещё')) + '</span></div>' +
+      others.map(o =>
+        '<div class="more-row" data-post="' + esc(o.id) + '">' +
+          '<h3 class="more-title">' + esc(o.title) + '</h3>' +
+          '<span class="kicker" style="white-space:nowrap">' + esc(o.kicker) + '</span>' +
+        '</div>').join('')
+    : '';
+}
+
+function likeCount(p) {
+  return (parseInt(p.likes, 10) || 0) + (isFlagged(LIKES, p.id) ? 1 : 0);
+}
+
+function repostCount(p) {
+  return (parseInt(p.reposts, 10) || 0) + (isFlagged(REPOSTS, p.id) ? 1 : 0);
+}
+
+function paintEngage(post) {
+  if (!post) return;
+  const like = $('[data-like]');
+  const rep = $('[data-repost]');
+  if (like) {
+    like.setAttribute('aria-pressed', isFlagged(LIKES, post.id) ? 'true' : 'false');
+    like.textContent = T('likesLabel', 'Нравится') + ' · ' + likeCount(post);
+  }
+  if (rep) {
+    rep.setAttribute('aria-pressed', isFlagged(REPOSTS, post.id) ? 'true' : 'false');
+    rep.textContent = T('repostsLabel', 'Репосты') + ' · ' + repostCount(post);
+  }
+}
+
+function commentsHTML(post) {
+  const list = (post.comments || []).filter(c => c && String(c.text || '').trim());
+  let html = '<div class="comments" id="comments">' +
+    '<div class="feed-head"><span class="label">' + esc(T('commentsLabel', 'Комментарии')) + '</span>' +
+    '<span class="label">' + list.length + '</span></div>';
+  html += list.length
+    ? list.map(c =>
+        '<div class="comment">' +
+          '<div class="comment-author"><span class="label">' + esc(c.author || 'Читатель') + '</span>' +
+          '<span class="meta">' + esc(fmtDate(c.date || '')) + '</span></div>' +
+          '<p class="comment-text">' + esc(c.text) + '</p>' +
+        '</div>').join('')
+    : '<div class="empty">' + esc(T('commentsEmpty', 'Комментариев пока нет.')) + '</div>';
+  return html + '</div>';
+}
+
+function plural(n, one, few, many) {
+  const m10 = n % 10, m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+  return many;
+}
+
+let CURRENT_POST = null;
+
+function openArticle(id) {
+  const post = CONTENT.posts.find(p => String(p.id) === String(id));
+  if (!post) return;
+  CURRENT_POST = post;
+  renderArticle(post);
+  go('screen-article');
+  if (isTelegram && tg.BackButton) {
+    try { tg.BackButton.show(); } catch (e) {}
+  }
+  haptic();
+}
+
+function closeArticle() {
+  go('screen-cover');
+}
+
+if (isTelegram && tg.BackButton) {
+  tg.BackButton.onClick(() => closeArticle());
+}
+
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-save]')) return;
+  if (e.target.closest('button')) return;
+  const el = e.target.closest('[data-post]');
+  if (el && !el.closest('#screen-admin')) {
+    e.preventDefault();
+    openArticle(el.dataset.post);
+  }
+});
+
+$('#back-link').addEventListener('click', (e) => {
+  e.preventDefault();
+  closeArticle();
+});
+
+$('#art-fav').addEventListener('click', () => {
+  if (CURRENT_POST) toggleSave(CURRENT_POST.id);
+});
+
+$('#art-share').addEventListener('click', () => sharePost(CURRENT_POST));
+
+/* ============================================================
+   ЧИТАТЕЛЬ: ИЗБРАННОЕ ПУБЛИКАЦИЙ, ЛАЙКИ, РЕПОСТЫ
+   ============================================================ */
+function idList(key) {
+  return csGet(key).then(raw => {
+    try {
+      const a = JSON.parse(raw || '[]');
+      return Array.isArray(a) ? a.map(String) : [];
+    } catch (e) { return []; }
+  });
+}
+
+async function loadReaderState() {
+  SAVES = await idList('saves');
+  LIKES = await idList('likes');
+  REPOSTS = await idList('reposts');
+}
+
+async function toggleId(list, key, id) {
+  id = String(id);
+  const i = list.indexOf(id);
+  if (i >= 0) list.splice(i, 1); else list.push(id);
+  await csSet(key, JSON.stringify(list));
+  return i < 0;
+}
+
+async function toggleSave(id) {
+  const on = await toggleId(SAVES, 'saves', id);
+  refreshSaveUI();
+  toast(on ? 'Сохранено в избранном' : 'Убрано из избранного');
+}
+
+function refreshSaveUI() {
+  $$('[data-save]').forEach(b => {
+    const on = isSaved(b.dataset.save);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.textContent = on ? '★' : '☆';
+  });
+  const af = $('#art-fav');
+  if (af && CURRENT_POST) {
+    const on = isSaved(CURRENT_POST.id);
+    af.setAttribute('aria-pressed', on ? 'true' : 'false');
+    af.textContent = on ? '★' : '☆';
+  }
+  if ($('#screen-favorites').classList.contains('active')) renderFavorites();
+}
+
+function sharePost(post) {
+  if (!post) return;
+  const url = location.href.split('#')[0] + '#post=' + encodeURIComponent(post.id);
+  const text = post.title + ' — «Между делом»';
+  if (isTelegram && tg.openTelegramLink) {
+    try {
+      tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(text));
+      return;
+    } catch (e) {}
+  }
+  if (navigator.share) {
+    navigator.share({ title: text, url: url }).catch(() => {});
+    return;
+  }
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(url).then(() => toast('Ссылка скопирована')).catch(() => {});
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const save = e.target.closest('[data-save]');
+  if (save) { e.preventDefault(); toggleSave(save.dataset.save); return; }
+
+  const like = e.target.closest('[data-like]');
+  if (like && CURRENT_POST) {
+    toggleId(LIKES, 'likes', CURRENT_POST.id).then(() => paintEngage(CURRENT_POST));
+    haptic();
+    return;
+  }
+
+  const rep = e.target.closest('[data-repost]');
+  if (rep && CURRENT_POST) {
+    toggleId(REPOSTS, 'reposts', CURRENT_POST.id).then(() => paintEngage(CURRENT_POST));
+    haptic();
+  }
+});
+
+/* ============================================================
+   ПЛЕЕР: настоящие файлы + три синтезированные пьесы
+   ============================================================ */
+let actx = null, master = null, bus = null, startAt = 0;
+
+function ensureCtx() {
+  if (!actx) {
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    master = actx.createGain();
+    master.gain.value = 0.14;
+    master.connect(actx.destination);
+  }
+  if (actx.state === 'suspended') { actx.resume().catch(function () {}); }
+}
+
+function note(t, freq, len, wave, vol) {
+  const o = actx.createOscillator();
+  o.type = wave;
+  o.frequency.value = freq;
+  const g = actx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vol, t + 0.04);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  o.connect(g);
+  g.connect(bus);
+  o.start(t);
+  o.stop(t + len + 0.2);
+}
+
+function schedulePiece(piece) {
+  bus = actx.createGain();
+  bus.gain.value = 1;
+  bus.connect(master);
+  startAt = actx.currentTime + 0.08;
+  const n = Math.floor(piece.dur / piece.step);
+  for (let i = 0; i < n; i++) {
+    const bar = Math.floor(i / 4) % piece.chords.length;
+    const ch = piece.chords[bar];
+    const semi = ch[i % ch.length] + (i % 2 ? 12 : 0);
+    note(startAt + i * piece.step,
+         piece.root * Math.pow(2, semi / 12),
+         piece.step * 2.4, piece.wave, 0.5);
+    if (i % 4 === 0) {
+      note(startAt + i * piece.step,
+           piece.root * Math.pow(2, (ch[0] - 12) / 12),
+           piece.step * 4, piece.wave, 0.35);
+    }
+  }
+}
+
+function stopBus() {
+  if (bus) { try { bus.disconnect(); } catch (e) {} bus = null; }
+}
+
+async function trackSrc(t) {
+  if (t.kind === 'local' && t.blobKey) {
+    const blob = await idbGet(t.blobKey);
+    if (blob) return URL.createObjectURL(blob);
+    return '';
+  }
+  return t.url || '';
+}
+
+const Player = {
+  queue: [],
+  idx: 0,
+  playing: false,
+  mode: null,
+  el: null,
+  offset: 0,
+  dur: 0,
+
+  init() {
+    if (this.el) return;
+    this.el = new Audio();
+    this.el.preload = 'metadata';
+    this.el.addEventListener('timeupdate', () => this.paint());
+    this.el.addEventListener('loadedmetadata', () => this.paint());
+    this.el.addEventListener('ended', () => this.next());
+  },
+
+  setQueue(q) {
+    this.queue = q || [];
+    this.idx = 0;
+    this.markRows();
+  },
+
+  current() { return this.queue[this.idx] || null; },
+
+  async play(i) {
+    const t = this.queue[i];
+    if (!t) return;
+    this.init();
+    this.stopSound();
+    this.idx = i;
+    this.playing = true;
+    this.offset = 0;
+    this.dur = t.dur || 0;
+
+    if (t.kind === 'synth' && t.synth) {
+      this.mode = 'synth';
+      ensureCtx();
+      if (actx) schedulePiece(Object.assign({}, t.synth, { dur: t.dur || t.synth.dur }));
+    } else {
+      this.mode = 'audio';
+      const src = await trackSrc(t);
+      if (!src) { toast('Файл недоступен на этом устройстве'); this.playing = false; return; }
+      this.el.src = src;
+      this.el.play().catch(() => {
+        this.playing = false;
+        this.paint();
+        toast('Не удалось воспроизвести');
+      });
+    }
+    this.markRows();
+    this.paint();
+  },
+
+  toggle() {
+    const t = this.current();
+    if (!t) return;
+    if (!this.playing) {
+      if (this.mode === 'audio' && this.el && this.el.src && this.el.currentTime > 0 && this.el.currentTime < (this.el.duration || 0)) {
+        this.el.play().catch(() => {});
+        this.playing = true;
+        this.paint();
+        return;
+      }
+      if (this.mode === 'synth' && bus && actx) {
+        actx.resume().catch(() => {});
+        this.playing = true;
+        this.paint();
+        return;
+      }
+      this.play(this.idx);
+      return;
+    }
+    this.playing = false;
+    if (this.mode === 'audio' && this.el) this.el.pause();
+    if (this.mode === 'synth' && actx) actx.suspend().catch(() => {});
+    this.paint();
+  },
+
+  seek(ratio) {
+    if (this.mode !== 'audio' || !this.el) return;
+    const d = this.el.duration;
+    if (!isFinite(d) || !d) return;
+    this.el.currentTime = Math.max(0, Math.min(1, ratio)) * d;
+  },
+
+  next() {
+    if (!this.queue.length) return;
+    const nextIdx = (this.idx + 1) % this.queue.length;
+    this.stopSound();
+    setTimeout(() => { if (this.playing) this.play(nextIdx); }, 600);
+    if (this.queue.length === 1) { this.playing = false; this.paint(); }
+  },
+
+  stopSound() {
+    stopBus();
+    if (this.el) { try { this.el.pause(); this.el.removeAttribute('src'); this.el.load(); } catch (e) {} }
+    if (actx && this.mode === 'synth') { try { actx.suspend(); } catch (e) {} }
+    this.mode = null;
+  },
+
+  stopAll() {
+    this.stopSound();
+    this.playing = false;
+    this.offset = 0;
+    const box = $('#player');
+    if (box) box.classList.remove('playing');
+  },
+
+  markRows() {
+    $$('[data-track]').forEach(r => r.classList.toggle('active', +r.dataset.track === this.idx));
+  },
+
+  paint() {
+    const box = $('#player');
+    if (!box) return;
+    const t = this.current();
+    const fill = $('#pl-fill'), elapsed = $('#pl-elapsed'), remain = $('#pl-remain'), title = $('#pl-title');
+    if (title) title.textContent = t ? (t.title || 'Без названия') : '—';
+    let at = 0, dur = t ? (t.dur || 0) : 0;
+    if (this.mode === 'audio' && this.el) {
+      at = this.el.currentTime || 0;
+      if (isFinite(this.el.duration) && this.el.duration > 0) dur = this.el.duration;
+    } else if (this.mode === 'synth' && actx) {
+      at = Math.min(Math.max(actx.currentTime - startAt, 0), dur || 0);
+    }
+    if (fill) fill.style.width = dur ? Math.min(100, at / dur * 100).toFixed(2) + '%' : '0%';
+    if (elapsed) elapsed.textContent = fmt(at);
+    if (remain) remain.textContent = fmt(Math.max(0, dur - at));
+    box.classList.toggle('playing', !!this.playing);
+    this.markRows();
+  }
+};
+
+function tick() {
+  if (Player.playing) Player.paint();
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+function playerHTML(queue) {
+  const first = queue[0] || {};
+  return '<div class="player" id="player">' +
+      '<h3 class="player-title" id="pl-title">' + esc(first.title || '') + '</h3>' +
+      '<div class="player-line" id="pl-line"><div class="player-fill" id="pl-fill"></div></div>' +
+      '<div class="player-controls">' +
+        '<button class="pp" id="pl-play" aria-label="Слушать">' +
+          '<span class="pp-play"></span>' +
+          '<span class="pp-pause"></span>' +
+        '</button>' +
+        '<div class="player-times">' +
+          '<span class="meta" id="pl-elapsed">0:00</span>' +
+          '<span class="meta" id="pl-remain">' + fmt(first.dur || 0) + '</span>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+}
+
+function tracklistHTML(queue) {
+  if (!queue.length) return '<div class="empty">Треков пока нет.</div>';
+  return '<div id="tracklist">' + queue.map(function (tr, i) {
+    return '<div class="track-row' + (i === Player.idx ? ' active' : '') + '" data-track="' + i + '">' +
+             '<span class="track-idx">' + String(i + 1).padStart(2, '0') + '</span>' +
+             '<span class="track-title">' + esc(tr.title || 'Без названия') + (tr.artist ? ' — ' + esc(tr.artist) : '') + '</span>' +
+             '<span class="track-dur">' + (tr.dur ? fmt(tr.dur) : 'аудио') + '</span>' +
+           '</div>';
+  }).join('') + '</div>';
+}
+
+document.addEventListener('click', function (e) {
+  const row = e.target.closest('[data-track]');
+  if (row) {
+    const i = +row.dataset.track;
+    if (i === Player.idx && Player.playing) Player.toggle();
+    else { Player.playing = true; Player.play(i); }
+    haptic();
+    return;
+  }
+  if (e.target.closest('#pl-play')) { Player.toggle(); haptic(); return; }
+
+  const line = e.target.closest('#pl-line');
+  if (line) {
+    const r = line.getBoundingClientRect();
+    Player.seek((e.clientX - r.left) / (r.width || 1));
+    return;
+  }
+
+  if (e.target.closest('#save-current')) {
+    const t = Player.current();
+    if (!t) return;
+    addFavorite({ title: t.title, artist: t.artist || '', url: t.url || '', dur: t.dur || 0, kind: t.kind || 'url' })
+      .then(() => toast('Сохранено в избранное'));
+    return;
+  }
+});
+
+/* ============================================================
+   ИЗБРАННОЕ
+   ============================================================ */
+async function loadFavorites() {
+  FAVS = [];
+  const raw = await csGet('favn');
+  const n = parseInt(raw || '0', 10) || 0;
+  for (let i = 0; i < n; i++) {
+    const s = await csGet('fav' + i);
+    if (!s) continue;
+    try {
+      const t = JSON.parse(s);
+      if (t && t.id) FAVS.push(t);
+    } catch (e) {}
+  }
+}
+
+async function saveFavorites() {
+  await csSet('favn', String(FAVS.length));
+  for (let i = 0; i < FAVS.length; i++) {
+    await csSet('fav' + i, JSON.stringify(FAVS[i]));
+  }
+}
+
+async function addFavorite(track) {
+  const t = Object.assign({ id: uid(), kind: 'url', dur: 0 }, track);
+  FAVS.push(t);
+  await saveFavorites();
+  renderFavorites();
+  return t;
+}
+
+async function removeFavorite(id) {
+  const i = FAVS.findIndex(f => f.id === id);
+  if (i < 0) return;
+  const gone = FAVS[i];
+  FAVS.splice(i, 1);
+  await saveFavorites();
+  renderFavorites();
+  if (gone.kind === 'local' && gone.blobKey) {
+    try { const db = await idb(); db.transaction('blobs', 'readwrite').objectStore('blobs').delete(gone.blobKey); } catch (e) {}
+  }
+}
+
+function renderFavorites() {
+  $('#fav-folio').textContent = T('favTitle', 'Избранное');
+  $('#fav-note').textContent = T('favNote', 'Публикации, отложенные для чтения.');
+
+  const saved = CONTENT.posts.filter(p => isSaved(p.id));
+  $('#fav-posts-label').textContent = T('savedLabel', 'Сохранённые публикации');
+  $('#fav-posts-count').textContent = saved.length + ' ' + plural(saved.length, 'публикация', 'публикации', 'публикаций');
+  $('#fav-posts').innerHTML = saved.length
+    ? saved.map(postCardHTML).join('')
+    : '<div class="empty">Пока пусто.</div>';
+
+  $('#fav-list-label').textContent = T('favListLabel', 'Мои треки');
+  $('#fav-count').textContent = FAVS.length + ' ' + plural(FAVS.length, 'трек', 'трека', 'треков');
+  $('#fav-src').textContent = apiBase() ? 'телеграм + облако' : 'это устройство';
+
+  const list = $('#fav-list');
+  list.innerHTML = FAVS.length
+    ? FAVS.map((f, i) =>
+        '<div class="track-row" data-fav-play="' + esc(f.id) + '">' +
+          '<span class="track-idx">' + String(i + 1).padStart(2, '0') + '</span>' +
+          '<span class="track-title">' + esc(f.title) + (f.artist ? ' — ' + esc(f.artist) : '') + '</span>' +
+          '<span class="track-dur">' + (f.dur ? fmt(f.dur) : 'аудио') + '</span>' +
+        '</div>').join('') +
+      (FAVS.length ? '<div class="row-actions"><button class="btn quiet" id="fav-remove">Удалить последний</button></div>' : '')
+    : '<div class="empty">Пока пусто.</div>';
+
+  renderFavForm();
+
+  list.querySelectorAll('[data-fav-play]').forEach(row => {
+    row.addEventListener('click', async () => {
+      const t = FAVS.find(f => f.id === row.dataset.favPlay);
+      if (!t) return;
+      const src = await trackSrc(t);
+      if (!src) { toast('Файл недоступен на этом устройстве'); return; }
+      Player.setQueue([t]);
+      Player.play(0);
+      toast('Играет: ' + t.title);
+    });
+  });
+
+  const rm = $('#fav-remove');
+  if (rm) rm.addEventListener('click', () => {
+    if (!FAVS.length) return;
+    removeFavorite(FAVS[FAVS.length - 1].id).then(() => toast('Удалено'));
+  });
+}
+
+function renderFavForm() {
+  const box = $('#fav-add');
+  const bot = botName();
+  box.innerHTML =
+    '<div class="feed-head"><span class="label">Добавить трек</span><span class="label">' + (bot ? '@' + esc(bot) : 'с устройства') + '</span></div>' +
+    '<label class="field"><span>Название</span><input id="fav-title" type="text" placeholder="Название трека"></label>' +
+    '<label class="field"><span>Исполнитель</span><input id="fav-artist" type="text" placeholder="Необязательно"></label>' +
+    '<label class="field"><span>Ссылка на аудио</span><input id="fav-url" type="url" inputmode="url" placeholder="https://…/track.mp3"></label>' +
+    '<div class="row-actions">' +
+      '<button class="btn solid" id="fav-add-url">Добавить по ссылке</button>' +
+      (canManage() ? '<label class="btn" for="fav-file">Загрузить файл</label>' +
+        '<input type="file" id="fav-file" accept="audio/*">' : '') +
+      (canManage() && bot ? '<a class="btn" href="https://t.me/' + esc(bot) + '" target="_blank" rel="noopener">Отправить боту</a>' : '') +
+      (canManage() && apiBase() ? '<button class="btn quiet" id="fav-sync">Обновить из бота</button>' : '') +
+    '</div>' +
+    '<p class="hint">' +
+      (canManage()
+        ? (apiBase()
+          ? 'Файл с устройства уходит в хранилище бота и появляется в избранном на всех устройствах. Аудио, отправленное боту в чат, тоже попадает сюда.'
+          : 'Без подключённого бота файл хранится только на этом устройстве. Подключите бота в разделе «Правка → Настройки».')
+        : 'Посты, треки и файлы добавляет только автор. Здесь можно сохранить ссылку на аудио для себя.') +
+    '</p>';
+
+  $('#fav-add-url').addEventListener('click', () => {
+    const url = $('#fav-url').value.trim();
+    const title = $('#fav-title').value.trim() || (url ? decodeURIComponent(url.split('/').pop() || 'Трек') : '');
+    if (!url) { toast('Нужна ссылка на аудио'); return; }
+    if (!/^https?:\/\//i.test(url)) { toast('Ссылка должна начинаться с http'); return; }
+    addFavorite({ title: title || 'Трек', artist: $('#fav-artist').value.trim(), url: url, dur: 0, kind: 'url' })
+      .then(() => { toast('Добавлено в избранное'); });
+  });
+
+  const fileInput = $('#fav-file');
+  if (fileInput) fileInput.addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const title = $('#fav-title').value.trim() || file.name.replace(/\.[^.]+$/, '');
+    const artist = $('#fav-artist').value.trim();
+    toast('Загрузка…', 6000);
+    try {
+      if (apiBase()) {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('title', title);
+        fd.append('artist', artist);
+        const res = await fetch(apiBase() + '/upload', {
+          method: 'POST',
+          headers: { 'X-Init-Data': initData() },
+          body: fd
+        });
+        if (!res.ok) throw new Error('upload ' + res.status);
+        const data = await res.json();
+        await addFavorite({ title: title, artist: artist, url: data.url, dur: Math.round(data.duration || 0), kind: 'url', fileId: data.fileId || '' });
+        toast('Трек загружен');
+      } else {
+        const blobKey = 'blob_' + uid();
+        await idbPut(blobKey, file);
+        const dur = await probeDuration(file);
+        await addFavorite({ title: title, artist: artist, url: '', dur: dur, kind: 'local', blobKey: blobKey });
+        toast('Трек добавлен на это устройство');
+      }
+    } catch (err) {
+      toast('Не удалось загрузить файл');
+    }
+    e.target.value = '';
+  });
+
+  const sync = $('#fav-sync');
+  if (sync) sync.addEventListener('click', async () => {
+    toast('Синхронизация…', 5000);
+    const n = await syncBotFavorites();
+    toast(n ? 'Добавлено из бота: ' + n : 'Новых треков нет');
+  });
+}
+
+function probeDuration(file) {
+  return new Promise(res => {
+    const url = URL.createObjectURL(file);
+    const a = new Audio();
+    a.preload = 'metadata';
+    a.onloadedmetadata = () => { const d = a.duration; URL.revokeObjectURL(url); res(isFinite(d) ? Math.round(d) : 0); };
+    a.onerror = () => { URL.revokeObjectURL(url); res(0); };
+    a.src = url;
+  });
+}
+
+async function syncBotFavorites() {
+  if (!apiBase()) return 0;
+  try {
+    const res = await fetch(apiBase() + '/favorites', {
+      headers: { 'X-Init-Data': initData() }
+    });
+    if (!res.ok) return 0;
+    const data = await res.json();
+    let added = 0;
+    (data.tracks || []).forEach(t => {
+      if (FAVS.some(f => f.fileId && f.fileId === t.fileId)) return;
+      FAVS.push({
+        id: uid(),
+        kind: 'url',
+        fileId: t.fileId,
+        title: t.title || 'Трек',
+        artist: t.artist || '',
+        url: apiBase() + '/media/tg/' + encodeURIComponent(t.fileId),
+        dur: Math.round(t.duration || 0)
+      });
+      added++;
+    });
+    if (added) await saveFavorites();
+    renderFavorites();
+    return added;
+  } catch (e) {
+    return 0;
+  }
+}
+
+/* ============================================================
+   ПРАВКА
+   ============================================================ */
+function adminIds() {
+  return (CONTENT.settings.adminIds || []).map(String);
+}
+
+function myTelegramId() {
+  return isTelegram && tg.initDataUnsafe && tg.initDataUnsafe.user ? String(tg.initDataUnsafe.user.id) : '';
+}
+
+function isAdminId() {
+  const id = myTelegramId();
+  return !!id && adminIds().indexOf(id) >= 0;
+}
+
+/* контентом управляет только админ: посты, треки, файлы */
+function canManage() {
+  return ADMIN || isAdminId();
+}
+
+async function sha256(s) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function setPath(obj, path, value) {
+  const parts = path.split('.');
+  let cur = obj;
+  for (let i = 0; i < parts.length - 1; i++) {
+    const k = parts[i];
+    if (cur[k] == null) cur[k] = /^\d+$/.test(parts[i + 1]) ? [] : {};
+    cur = cur[k];
+  }
+  cur[parts[parts.length - 1]] = value;
+}
+
+function getPath(obj, path) {
+  return path.split('.').reduce((o, k) => (o == null ? o : o[k]), obj);
+}
+
+document.addEventListener('input', (e) => {
+  const path = e.target.dataset && e.target.dataset.bind;
+  if (!path || !EDIT) return;
+  const val = e.target.type === 'number' ? (parseInt(e.target.value, 10) || 0) : e.target.value;
+  setPath(EDIT, path, val);
+  DRAFT = true;
+  const st = $('#adm-state');
+  if (st) st.textContent = 'черновик';
+});
+
+const RUBRICS = ['Музыка', 'Кино', 'Книги', 'Вино', 'Еда', 'Мысли вслух'];
+
+function sel(label, path, options) {
+  const v = getPath(EDIT, path);
+  return '<label class="field"><span>' + esc(label) + '</span>' +
+    '<select data-bind="' + path + '">' +
+      options.map(o => '<option value="' + esc(o) + '"' + (v === o ? ' selected' : '') + '>' + esc(o) + '</option>').join('') +
+    '</select></label>';
+}
+
+function fld(label, path, opts) {
+  opts = opts || {};
+  const v = getPath(EDIT, path);
+  if (opts.area) {
+    return '<label class="field"><span>' + esc(label) + '</span>' +
+      '<textarea data-bind="' + path + '" rows="' + (opts.rows || 4) + '">' + esc(v == null ? '' : v) + '</textarea></label>';
+  }
+  const type = opts.type || 'text';
+  return '<label class="field"><span>' + esc(label) + '</span>' +
+    '<input data-bind="' + path + '" type="' + type + '" value="' + esc(v == null ? '' : v) + '"' +
+    (opts.ph ? ' placeholder="' + esc(opts.ph) + '"' : '') + '></label>';
+}
+
+function renderAdmin() {
+  const box = $('#admin-content');
+  const st = $('#adm-state');
+  if (st) st.textContent = DRAFT ? 'черновик' : 'опубликовано';
+
+  if (!ADMIN) {
+    box.innerHTML =
+      '<p class="tagline">Правка закрыта.</p>' +
+      (CONTENT.settings.adminHash
+        ? '<label class="field"><span>Пароль</span><input id="adm-pass" type="password" autocomplete="current-password"></label>' +
+          '<div class="row-actions"><button class="btn solid" id="adm-login">Войти</button></div>'
+        : '<p class="hint">Пароль ещё не задан. Войдите и задайте его в разделе «Настройки».</p>' +
+          '<div class="row-actions"><button class="btn solid" id="adm-login">Войти</button></div>');
+    const btn = $('#adm-login');
+    if (btn) btn.addEventListener('click', async () => {
+      const pass = ($('#adm-pass') ? $('#adm-pass').value : '') || '';
+      if (!CONTENT.settings.adminHash) {
+        if (isTelegram && !isAdminId()) { toast('Доступ только для владельца'); return; }
+        ADMIN = true;
+        sessionStorage.setItem('thc:pass', pass);
+        session.pass = pass;
+        go('screen-admin');
+        return;
+      }
+      const h = await sha256(pass);
+      if (h === CONTENT.settings.adminHash) {
+        ADMIN = true;
+        session.pass = pass;
+        sessionStorage.setItem('thc:pass', pass);
+        go('screen-admin');
+      } else {
+        toast('Неверный пароль');
+      }
+    });
+    return;
+  }
+
+  const nav = [
+    ['site', 'Тексты'],
+    ['posts', 'Посты'],
+    ['settings', 'Настройки'],
+    ['publish', 'Публикация']
+  ].map(([k, l]) =>
+    '<button class="btn' + (ADMINTAB === k ? ' solid' : '') + '" data-adm="' + k + '">' + l + '</button>'
+  ).join('');
+
+  let body = '';
+  if (ADMINTAB === 'site') body = adminSite();
+  else if (ADMINTAB === 'posts') body = EDITPOSTID ? adminPostEditor() : adminPostList();
+  else if (ADMINTAB === 'settings') body = adminSettings();
+  else body = adminPublish();
+
+  box.innerHTML = '<div class="row-actions">' + nav + '</div>' + body;
+  bindAdmin();
+}
+
+function adminSite() {
+  return '<div class="feed-head"><span class="label">Главная</span></div>' +
+    fld('Название в мастхеде', 'site.title') +
+    fld('Строка слева', 'site.folioLeft') +
+    fld('Строка справа', 'site.folioRight') +
+    fld('Подзаголовок', 'site.tagline', { area: true, rows: 3 }) +
+    fld('Заголовок ленты', 'site.feedLabel') +
+
+    '<div class="feed-head" style="margin-top:44px"><span class="label">Подписи</span></div>' +
+    fld('Заголовок «Избранное»', 'site.favTitle') +
+    fld('Пояснение в избранном', 'site.favNote', { area: true, rows: 2 }) +
+    fld('Заголовок сохранённых публикаций', 'site.savedLabel') +
+    fld('Заголовок списка треков', 'site.favListLabel') +
+    fld('Метка «Слушать»', 'site.listenLabel') +
+    fld('Метка «Файлы»', 'site.filesLabel') +
+    fld('Метка «Читать ещё»', 'site.readMoreLabel') +
+    fld('Метка «просмотров»', 'site.viewsLabel') +
+    fld('Метка «Нравится»', 'site.likesLabel') +
+    fld('Метка «Комментарии»', 'site.commentsLabel') +
+    fld('Пустые комментарии', 'site.commentsEmpty') +
+    fld('Метка «Репосты»', 'site.repostsLabel') +
+    fld('Метка «Поделиться»', 'site.shareLabel') +
+
+    '<div class="feed-head" style="margin-top:44px"><span class="label">Поиск и настройки</span></div>' +
+    fld('Заголовок «Поиск»', 'site.searchTitle') +
+    fld('Пояснение в поиске', 'site.searchNote', { area: true, rows: 2 }) +
+    fld('Подсказка в поле поиска', 'site.searchPlaceholder') +
+    fld('Заголовок «Настройки»', 'site.settingsTitle') +
+    fld('Метка «Тема»', 'site.themeLabel') +
+    fld('Метка «Размер шрифта»', 'site.fontLabel');
+}
+
+function adminPostList() {
+  return '<div class="feed-head"><span class="label">Посты</span><span class="label">' + EDIT.posts.length + '</span></div>' +
+    (EDIT.posts.length
+      ? EDIT.posts.map((p, i) =>
+          '<div class="block">' +
+            '<div class="post-top"><span class="kicker">' + esc(p.kicker || '—') + '</span>' +
+            '<span class="meta">' + esc(postMeta(p)) + '</span></div>' +
+            '<h3 class="post-title" style="margin-bottom:10px">' + esc(p.title || 'Без названия') + '</h3>' +
+            '<div class="row-actions">' +
+              '<button class="btn" data-act="edit-post" data-i="' + i + '">Править</button>' +
+              '<button class="btn quiet" data-act="up-post" data-i="' + i + '">↑</button>' +
+              '<button class="btn quiet" data-act="down-post" data-i="' + i + '">↓</button>' +
+              '<button class="btn quiet" data-act="del-post" data-i="' + i + '">' + (PENDING_DEL === p.id ? 'Удалить?' : 'Удалить') + '</button>' +
+            '</div>' +
+          '</div>').join('')
+      : '<div class="empty">Постов нет.</div>') +
+    '<div class="row-actions"><button class="btn solid" data-act="new-post">＋ Новый пост</button></div>';
+}
+
+function adminPostEditor() {
+  const p = EDIT.posts.find(x => x.id === EDITPOSTID);
+  if (!p) { EDITPOSTID = null; return adminPostList(); }
+  const i = EDIT.posts.indexOf(p);
+  const base = 'posts.' + i;
+  let html = '<div class="row-actions"><button class="btn" data-act="close-post">← К списку</button></div>' +
+    sel('Рубрика', base + '.kicker', RUBRICS) +
+    fld('Метка (необязательно)', base + '.tag', { ph: 'Плейлист' }) +
+    fld('Заголовок', base + '.title') +
+    fld('Подзаголовок или вступление', base + '.dek', { area: true, rows: 2 }) +
+    fld('Дата', base + '.date', { ph: '3 декабря 2026' }) +
+    fld('Просмотры', base + '.views', { type: 'number' }) +
+    fld('Анонс в ленте', base + '.preview', { area: true, rows: 3 }) +
+    '<label class="field"><span>Рубрика «Музыка» (плеер и треки)</span>' +
+      '<select data-bind="' + base + '.music">' +
+        '<option value="true"' + (p.music ? ' selected' : '') + '>Да</option>' +
+        '<option value=""' + (!p.music ? ' selected' : '') + '>Нет</option>' +
+      '</select></label>';
+
+  html += '<div class="feed-head" style="margin-top:34px"><span class="label">Текст</span><span class="label">' + p.body.length + '</span></div>';
+  html += p.body.map((b, bi) =>
+    '<div class="block">' +
+      '<label class="field"><span>Блок ' + (bi + 1) + ' · ' + (b.t === 'q' ? 'цитата' : 'абзац') + '</span>' +
+        '<textarea data-bind="' + base + '.body.' + bi + '.text" rows="5">' + esc(b.text) + '</textarea></label>' +
+      '<div class="row-actions">' +
+        '<button class="btn quiet" data-act="up-block" data-i="' + bi + '">↑</button>' +
+        '<button class="btn quiet" data-act="down-block" data-i="' + bi + '">↓</button>' +
+        '<button class="btn quiet" data-act="toggle-block" data-i="' + bi + '">' + (b.t === 'q' ? 'Сделать абзацем' : 'Сделать цитатой') + '</button>' +
+        '<button class="btn quiet" data-act="del-block" data-i="' + bi + '">Удалить</button>' +
+      '</div>' +
+    '</div>').join('');
+  html += '<div class="row-actions">' +
+    '<button class="btn" data-act="add-p">＋ Абзац</button>' +
+    '<button class="btn" data-act="add-q">＋ Цитата</button>' +
+  '</div>';
+
+  // треки
+  html += '<div class="feed-head" style="margin-top:44px"><span class="label">Треки поста</span><span class="label">' + p.tracks.length + '</span></div>';
+  html += p.tracks.map((t, ti) =>
+    '<div class="block">' +
+      fld('Название', base + '.tracks.' + ti + '.title') +
+      fld('Исполнитель', base + '.tracks.' + ti + '.artist') +
+      fld('Ссылка на аудио', base + '.tracks.' + ti + '.url', { type: 'url' }) +
+      fld('Длительность, сек', base + '.tracks.' + ti + '.dur', { type: 'number' }) +
+      '<div class="row-actions">' +
+        '<button class="btn quiet" data-act="track-from-fav" data-i="' + ti + '">Из избранного</button>' +
+        '<button class="btn quiet" data-act="del-track" data-i="' + ti + '">Удалить</button>' +
+      '</div>' +
+      (FAV_PICK === ti
+        ? '<div class="feed-head" style="margin-top:18px"><span class="label">Выберите трек</span><span class="label">' + FAVS.length + '</span></div>' +
+          (FAVS.length
+            ? FAVS.map((f, fi) =>
+                '<button class="btn quiet" data-act="pick-fav" data-i="' + fi + '" style="display:block;width:100%;text-align:left;padding:14px 0;border-bottom:1px solid var(--hairline);border-left:0;border-right:0;border-top:0">' +
+                  esc(f.title) + (f.artist ? ' — ' + esc(f.artist) : '') +
+                '</button>').join('') + '<div class="row-actions"><button class="btn quiet" data-act="cancel-pick">Закрыть</button></div>'
+            : '<div class="empty">Избранное пусто.</div>')
+        : '') +
+    '</div>').join('');
+  html += '<div class="row-actions"><button class="btn" data-act="add-track">＋ Трек</button>' +
+    '<button class="btn quiet" data-act="add-track-file">↑ Файл с устройства</button>' +
+    '<input type="file" id="adm-track-file" accept="audio/*">' +
+  '</div>' +
+  '<p class="hint">Только автор добавляет треки в пост. Прикреплённые здесь треки видны всем читателям.</p>';
+
+  // файлы
+  html += '<div class="feed-head" style="margin-top:44px"><span class="label">Файлы поста</span><span class="label">' + p.files.length + '</span></div>';
+  html += p.files.map((f, fi) =>
+    '<div class="block">' +
+      fld('Название', base + '.files.' + fi + '.title') +
+      fld('Ссылка', base + '.files.' + fi + '.url', { type: 'url' }) +
+      fld('Подпись', base + '.files.' + fi + '.size') +
+      '<div class="row-actions"><button class="btn quiet" data-act="del-file" data-i="' + fi + '">Удалить</button></div>' +
+    '</div>').join('');
+  html += '<div class="row-actions">' +
+    '<button class="btn" data-act="add-file">＋ Файл</button>' +
+    '<label class="btn quiet" for="adm-file-upload">↑ Загрузить файл</label>' +
+    '<input type="file" id="adm-file-upload">' +
+  '</div>' +
+  '<p class="hint">Загрузка идёт в хранилище бота и не ограничена репозиторием. Без бота файл нужно указать ссылкой.</p>';
+
+  // отклики и комментарии
+  html += '<div class="feed-head" style="margin-top:44px"><span class="label">Отклики</span>' +
+    '<span class="label">' + (p.comments || []).length + ' комм.</span></div>' +
+    fld('Базовые лайки', base + '.likes', { type: 'number' }) +
+    fld('Базовые репосты', base + '.reposts', { type: 'number' });
+  html += (p.comments || []).map((c, ci) =>
+    '<div class="block">' +
+      fld('Автор', base + '.comments.' + ci + '.author') +
+      fld('Дата', base + '.comments.' + ci + '.date') +
+      fld('Текст', base + '.comments.' + ci + '.text', { area: true, rows: 3 }) +
+      '<div class="row-actions"><button class="btn quiet" data-act="del-comment" data-i="' + ci + '">Удалить</button></div>' +
+    '</div>').join('');
+  html += '<div class="row-actions"><button class="btn" data-act="add-comment">＋ Комментарий</button></div>';
+
+  return html;
+}
+
+function favOptions() {
+  return FAVS.map(f => ({ id: f.id, title: f.title + (f.artist ? ' — ' + f.artist : '') }));
+}
+
+function adminSettings() {
+  return '<div class="feed-head"><span class="label">Доступ</span></div>' +
+    fld('Telegram ID владельцев (через запятую)', 'settings.adminIdsText', { ph: '123456789, 987654321' }) +
+    '<label class="field"><span>Новый пароль</span><input id="set-pass" type="password" placeholder="оставьте пустым, чтобы не менять"></label>' +
+    '<div class="row-actions"><button class="btn" data-act="set-pass">Сохранить пароль</button></div>' +
+
+    '<div class="feed-head" style="margin-top:44px"><span class="label">Бот и хранилище</span></div>' +
+    fld('Адрес API бота', 'settings.apiBase', { ph: 'https://thc-bot.you.workers.dev' }) +
+    fld('Имя бота', 'settings.botUsername', { ph: 'thc_bot' }) +
+    '<p class="hint">Адрес API — это развёрнутый воркер из папки bot/. Без него треки хранятся только на устройстве, а файлы постов задаются ссылками.</p>' +
+
+    '<div class="feed-head" style="margin-top:44px"><span class="label">Репозиторий</span></div>' +
+    fld('Владелец', 'settings.github.owner', { ph: 'username' }) +
+    fld('Репозиторий', 'settings.github.repo', { ph: 'quiet-hour' }) +
+    fld('Ветка', 'settings.github.branch', { ph: 'main' }) +
+    fld('Путь к content.json', 'settings.github.path', { ph: 'content.json' }) +
+    '<label class="field"><span>Токен GitHub (хранится только здесь)</span>' +
+      '<input id="gh-token" type="password" value="' + esc(localStorage.getItem(LSKEY.token) || '') + '" placeholder="github_pat_…"></label>' +
+    '<div class="row-actions"><button class="btn" data-act="save-token">Сохранить токен</button></div>' +
+    '<p class="hint">Нужен токен с правом Contents: write только на этот репозиторий. Он сохраняется в памяти браузера и никогда не попадает в content.json.</p>';
+}
+
+function adminPublish() {
+  return '<div class="feed-head"><span class="label">Публикация</span><span class="label">' + (DRAFT ? 'есть черновик' : 'всё сохранено') + '</span></div>' +
+    '<p class="hint">Публикация записывает content.json в репозиторий GitHub. GitHub Pages обновится через минуту после коммита.</p>' +
+    '<div class="row-actions">' +
+      '<button class="btn solid" data-act="publish">Опубликовать</button>' +
+      '<button class="btn" data-act="save-draft">Сохранить черновик</button>' +
+    '</div>' +
+    '<div class="row-actions">' +
+      '<button class="btn quiet" data-act="export">Скачать content.json</button>' +
+      '<label class="btn quiet" for="import-file">Загрузить content.json</label>' +
+      '<input type="file" id="import-file" accept="application/json">' +
+    '</div>' +
+    '<div class="row-actions">' +
+      '<button class="btn quiet" data-act="revert">Отменить черновик</button>' +
+      '<button class="btn quiet" data-act="logout">Выйти из правки</button>' +
+    '</div>' +
+    '<p class="hint">Черновик виден только на этом устройстве. «Опубликовать» отправляет его в репозиторий.</p>';
+}
+
+/* ---------- обработчики правки ---------- */
+function bindAdmin() {
+  const token = $('#gh-token');
+  if (token) token.addEventListener('change', () => {
+    localStorage.setItem(LSKEY.token, token.value.trim());
+    toast('Токен сохранён');
+  });
+
+  const imp = $('#import-file');
+  if (imp) imp.addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      CONTENT = normalize(data);
+      EDIT = normalize(JSON.parse(JSON.stringify(data)));
+      localStorage.setItem(LSKEY.draft, JSON.stringify(EDIT));
+      DRAFT = true;
+      renderAll();
+      toast('Контент загружен');
+    } catch (err) {
+      toast('Не удалось прочитать файл');
+    }
+  });
+
+  const tf = $('#adm-track-file');
+  if (tf) tf.addEventListener('change', async (e) => {
+    const p = EDIT.posts.find(x => x.id === EDITPOSTID);
+    const file = e.target.files && e.target.files[0];
+    if (!p || !file) return;
+    toast('Загрузка…', 6000);
+    const track = await uploadMedia(file, file.name.replace(/\.[^.]+$/, ''));
+    if (track) {
+      p.tracks.push(track);
+      DRAFT = true;
+      renderAdmin();
+      toast('Трек прикреплён');
+    } else {
+      toast('Не удалось загрузить');
+    }
+    e.target.value = '';
+  });
+
+  const fu = $('#adm-file-upload');
+  if (fu) fu.addEventListener('change', async (e) => {
+    const p = EDIT.posts.find(x => x.id === EDITPOSTID);
+    const file = e.target.files && e.target.files[0];
+    if (!p || !file) return;
+    toast('Загрузка…', 6000);
+    const up = await uploadMedia(file, file.name, false);
+    if (up) {
+      p.files.push({ title: file.name, url: up.url, size: humanSize(file.size) });
+      DRAFT = true;
+      renderAdmin();
+      toast('Файл прикреплён');
+    } else {
+      toast('Не удалось загрузить');
+    }
+    e.target.value = '';
+  });
+}
+
+function humanSize(b) {
+  if (!b) return '';
+  if (b < 1024 * 1024) return Math.round(b / 1024) + ' КБ';
+  return (b / (1024 * 1024)).toFixed(1) + ' МБ';
+}
+
+async function uploadMedia(file, title, asTrack) {
+  try {
+    if (!apiBase()) {
+      toast('Подключите бота в настройках');
+      return null;
+    }
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('title', title || file.name);
+    const res = await fetch(apiBase() + '/upload', {
+      method: 'POST',
+      headers: { 'X-Init-Data': initData() },
+      body: fd
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (asTrack === false) return { url: data.url };
+    return {
+      id: uid(),
+      kind: 'url',
+      title: title || file.name,
+      artist: '',
+      url: data.url,
+      fileId: data.fileId || '',
+      dur: Math.round(data.duration || 0)
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const nav = e.target.closest('[data-adm]');
+  if (!nav || !EDIT) return;
+  ADMINTAB = nav.dataset.adm;
+  EDITPOSTID = null;
+  FAV_PICK = null;
+  PENDING_DEL = null;
+  renderAdmin();
+});
+
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-act]');
+  if (!btn || !EDIT) return;
+  const act = btn.dataset.act;
+  const i = btn.dataset.i != null ? +btn.dataset.i : -1;
+  const p = EDIT.posts.find(x => x.id === EDITPOSTID);
+
+  switch (act) {
+    case 'new-post': {
+      const np = {
+        id: uid(), kicker: 'Мысли вслух', title: 'Новый пост', dek: '', date: new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }),
+        minutes: 5, preview: '', music: false, body: [{ t: 'p', text: '' }], tracks: [], files: []
+      };
+      EDIT.posts.unshift(np);
+      EDITPOSTID = np.id;
+      DRAFT = true;
+      renderAdmin();
+      break;
+    }
+    case 'edit-post': EDITPOSTID = EDIT.posts[i].id; FAV_PICK = null; PENDING_DEL = null; renderAdmin(); break;
+    case 'close-post': EDITPOSTID = null; renderAdmin(); break;
+    case 'del-post':
+      if (PENDING_DEL === EDIT.posts[i].id) {
+        EDIT.posts.splice(i, 1);
+        PENDING_DEL = null;
+        if (!EDIT.posts.find(x => x.id === EDITPOSTID)) EDITPOSTID = null;
+        DRAFT = true;
+        renderAdmin();
+      } else {
+        PENDING_DEL = EDIT.posts[i].id;
+        renderAdmin();
+        toast('Нажмите «Удалить» ещё раз');
+      }
+      break;
+    case 'up-post': if (i > 0) { const t = EDIT.posts[i]; EDIT.posts[i] = EDIT.posts[i - 1]; EDIT.posts[i - 1] = t; renderAdmin(); } break;
+    case 'down-post': if (i < EDIT.posts.length - 1) { const t = EDIT.posts[i]; EDIT.posts[i] = EDIT.posts[i + 1]; EDIT.posts[i + 1] = t; renderAdmin(); } break;
+
+    case 'add-p': if (p) { p.body.push({ t: 'p', text: '' }); renderAdmin(); } break;
+    case 'add-q': if (p) { p.body.push({ t: 'q', text: '' }); renderAdmin(); } break;
+    case 'del-block': if (p) { p.body.splice(i, 1); renderAdmin(); } break;
+    case 'toggle-block': if (p) { p.body[i].t = p.body[i].t === 'q' ? 'p' : 'q'; renderAdmin(); } break;
+    case 'up-block': if (p && i > 0) { const t = p.body[i]; p.body[i] = p.body[i - 1]; p.body[i - 1] = t; renderAdmin(); } break;
+    case 'down-block': if (p && i < p.body.length - 1) { const t = p.body[i]; p.body[i] = p.body[i + 1]; p.body[i + 1] = t; renderAdmin(); } break;
+
+    case 'add-track':
+      if (p) { p.tracks.push({ id: uid(), kind: 'url', title: '', artist: '', url: '', dur: 0 }); renderAdmin(); }
+      break;
+    case 'del-track': if (p) { p.tracks.splice(i, 1); renderAdmin(); } break;
+    case 'track-from-fav':
+      FAV_PICK = FAV_PICK === i ? null : i;
+      renderAdmin();
+      break;
+    case 'cancel-pick':
+      FAV_PICK = null;
+      renderAdmin();
+      break;
+    case 'pick-fav': {
+      const f = FAVS[i];
+      if (!p || !f || FAV_PICK == null) break;
+      const tr = p.tracks[FAV_PICK];
+      if (tr) {
+        tr.kind = f.kind;
+        tr.title = f.title;
+        tr.artist = f.artist || '';
+        tr.url = f.url || '';
+        tr.dur = f.dur || 0;
+        tr.fileId = f.fileId || '';
+      }
+      FAV_PICK = null;
+      DRAFT = true;
+      renderAdmin();
+      toast('Трек взят из избранного');
+      break;
+    }
+
+    case 'add-file':
+      if (p) { p.files.push({ title: '', url: '', size: '' }); renderAdmin(); }
+      break;
+    case 'del-file': if (p) { p.files.splice(i, 1); renderAdmin(); } break;
+
+    case 'add-comment':
+      if (p) {
+        p.comments = p.comments || [];
+        p.comments.push({ author: '', date: new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }), text: '' });
+        renderAdmin();
+      }
+      break;
+    case 'del-comment': if (p) { p.comments.splice(i, 1); renderAdmin(); } break;
+
+    case 'set-pass': {
+      const val = $('#set-pass').value;
+      if (!val) { toast('Пустой пароль'); break; }
+      EDIT.settings.adminHash = await sha256(val);
+      session.pass = val;
+      sessionStorage.setItem('thc:pass', val);
+      renderAdmin();
+      toast('Пароль задан. Опубликуйте изменения');
+      break;
+    }
+    case 'save-token': {
+      const t = $('#gh-token');
+      if (t) { localStorage.setItem(LSKEY.token, t.value.trim()); toast('Токен сохранён'); }
+      break;
+    }
+    case 'save-draft':
+      localStorage.setItem(LSKEY.draft, JSON.stringify(EDIT));
+      DRAFT = true;
+      toast('Черновик сохранён');
+      renderAdmin();
+      break;
+    case 'revert':
+      localStorage.removeItem(LSKEY.draft);
+      EDIT = normalize(JSON.parse(JSON.stringify(CONTENT)));
+      DRAFT = false;
+      toast('Черновик отменён');
+      renderAdmin();
+      break;
+    case 'export': {
+      const blob = new Blob([JSON.stringify(EDIT, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'content.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+      break;
+    }
+    case 'publish': publish(); break;
+    case 'logout':
+      ADMIN = false;
+      session.pass = '';
+      sessionStorage.removeItem('thc:pass');
+      renderAdmin();
+      break;
+  }
+  if (btn.dataset.act !== 'set-pass' && btn.dataset.act !== 'save-token' && btn.dataset.act !== 'publish' && btn.dataset.act !== 'export' && btn.dataset.act !== 'logout') {
+    DRAFT = true;
+  }
+});
+
+async function publish() {
+  const adminText = EDIT.settings.adminIdsText;
+  if (adminText != null) {
+    EDIT.settings.adminIds = String(adminText).split(',').map(s => s.trim()).filter(Boolean);
+  }
+  const g = EDIT.settings.github || {};
+  const token = (localStorage.getItem(LSKEY.token) || '').trim();
+  if (!token) { toast('Нужен токен GitHub'); ADMINTAB = 'settings'; renderAdmin(); return; }
+  if (!g.owner || !g.repo) { toast('Укажите владельца и репозиторий'); ADMINTAB = 'settings'; renderAdmin(); return; }
+  const path = g.path || 'content.json';
+  const branch = g.branch || 'main';
+  const clean = JSON.parse(JSON.stringify(EDIT));
+  delete clean.settings.adminIdsText;
+  const json = JSON.stringify(clean, null, 2);
+  const b64 = btoa(unescape(encodeURIComponent(json)));
+  const api = 'https://api.github.com/repos/' + g.owner + '/' + g.repo + '/contents/' + path;
+  const headers = {
+    'Authorization': 'Bearer ' + token,
+    'Accept': 'application/vnd.github+json',
+    'Content-Type': 'application/json'
+  };
+  toast('Публикация…', 8000);
+  try {
+    let sha = null;
+    const cur = await fetch(api + '?ref=' + encodeURIComponent(branch), { headers: headers });
+    if (cur.ok) { const d = await cur.json(); sha = d.sha; }
+    const body = { message: 'content: обновление из админки', content: b64, branch: branch };
+    if (sha) body.sha = sha;
+    const res = await fetch(api, { method: 'PUT', headers: headers, body: JSON.stringify(body) });
+    if (!res.ok) {
+      const err = await res.text();
+      console.error(err);
+      toast('GitHub ответил ' + res.status);
+      return;
+    }
+    CONTENT = normalize(JSON.parse(json));
+    localStorage.removeItem(LSKEY.draft);
+    DRAFT = false;
+    renderAll();
+    toast('Опубликовано');
+  } catch (err) {
+    toast('Нет связи с GitHub');
+  }
+}
+
+/* ============================================================
+   СТАРТ
+   ============================================================ */
+function renderAll() {
+  renderCover();
+  renderSearch();
+  renderSettings();
+  if (ADMIN) renderAdmin();
+  if ($('#screen-favorites').classList.contains('active')) renderFavorites();
+}
+
+async function boot() {
+  await loadContent();
+  await loadFavorites();
+  await loadReaderState();
+
+  const ids = EDIT.settings.adminIds || [];
+  EDIT.settings.adminIdsText = ids.join(', ');
+  if (!CONTENT.settings.adminIdsText) CONTENT.settings.adminIdsText = ids.join(', ');
+
+  renderCover();
+
+  const allowAdmin = isAdminId() || /admin/i.test(location.hash);
+  if (allowAdmin) $('#menu-admin').hidden = false;
+  if (session.pass && CONTENT.settings.adminHash) {
+    const h = await sha256(session.pass);
+    if (h === CONTENT.settings.adminHash) ADMIN = true;
+  }
+  if (isAdminId() && !CONTENT.settings.adminHash) ADMIN = true;
+
+  if (/admin/i.test(location.hash) && allowAdmin) go('screen-admin');
+
+  const pm = /post=([^&]+)/.exec(location.hash);
+  if (pm) {
+    const pid = decodeURIComponent(pm[1]);
+    if (CONTENT.posts.some(p => String(p.id) === pid)) openArticle(pid);
+  }
+}
+
+$('#search-input').addEventListener('input', renderSearch);
+
+window.addEventListener('hashchange', () => {
+  if (!/admin/i.test(location.hash)) return;
+  $('#menu-admin').hidden = false;
+  go('screen-admin');
+});
+
+boot();
+</script>
+</body>
+</html>
