@@ -676,7 +676,20 @@ body {
 .field input:focus,
 .field textarea:focus,
 .field select:focus { border-color: var(--ink); }
-.field input[type="file"] { display: none; }
+/* файловые поля прячем визуально, но оставляем живыми: display:none
+   в вебвью Telegram иногда не открывает выбор файла */
+.field input[type="file"],
+.row-actions input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
 
 .subhead {
   display: flex;
@@ -1186,7 +1199,7 @@ let DRAFT = false;    // черновик отличается от опубли
 let FAV_PICK = null;  // индекс трека поста, для которого выбираем из избранного
 let PENDING_DEL = null; // пост, ожидающий повторного нажатия «Удалить»
 
-const LSKEY = { draft: 'thc:draft', token: 'thc:ghtoken' };
+const LSKEY = { draft: 'thc:draft', token: 'thc:ghtoken', admkey: 'thc:admkey' };
 const session = { pass: sessionStorage.getItem('thc:pass') || '' };
 
 /* ---------- облачное хранилище Telegram с запасным вариантом ----------
@@ -1269,6 +1282,26 @@ function botName() {
 }
 function initData() {
   return (isTelegram && tg.initData) ? tg.initData : '';
+}
+
+/* ключ админки: тот же, что секрет ADMIN_KEY в воркере.
+   Без него загрузка и избранное работали только внутри Telegram. */
+function adminKey() {
+  try { return (localStorage.getItem(LSKEY.admkey) || '').trim(); } catch (e) { return ''; }
+}
+
+function apiHeaders(extra) {
+  const h = Object.assign({}, extra || {});
+  const init = initData();
+  if (init) h['X-Init-Data'] = init;
+  const key = adminKey();
+  if (key) h['X-Admin-Key'] = key;
+  return h;
+}
+
+/* бот поймёт, кто мы: либо мини-приложение, либо ключ админки */
+function canReachBot() {
+  return !!(apiBase() && (initData() || adminKey()));
 }
 
 /* ============================================================
@@ -2150,7 +2183,9 @@ function renderFavForm() {
     '<p class="hint">' +
       (canManage()
         ? (apiBase()
-          ? 'Файл с устройства уходит в хранилище бота и появляется в избранном на всех устройствах. Аудио, отправленное боту в чат, тоже попадает сюда.'
+          ? (canReachBot()
+            ? 'Файл с устройства уходит в хранилище бота и появляется в избранном на всех устройствах. Аудио, отправленное боту в чат, тоже попадает сюда.'
+            : 'Адрес бота указан, но бот не знает, кто вы. Откройте журнал из бота или введите ключ админки в «Правка → Настройки».')
           : 'Без подключённого бота файл хранится только на этом устройстве. Подключите бота в разделе «Правка → Настройки».')
         : 'Посты, треки и файлы добавляет только автор. Здесь можно сохранить ссылку на аудио для себя.') +
     '</p>';
@@ -2170,31 +2205,25 @@ function renderFavForm() {
     if (!file) return;
     const title = $('#fav-title').value.trim() || file.name.replace(/\.[^.]+$/, '');
     const artist = $('#fav-artist').value.trim();
-    toast('Загрузка…', 6000);
-    try {
-      if (apiBase()) {
-        const fd = new FormData();
-        fd.append('file', file);
-        fd.append('title', title);
-        fd.append('artist', artist);
-        const res = await fetch(apiBase() + '/upload', {
-          method: 'POST',
-          headers: { 'X-Init-Data': initData() },
-          body: fd
-        });
-        if (!res.ok) throw new Error('upload ' + res.status);
-        const data = await res.json();
-        await addFavorite({ title: title, artist: artist, url: data.url, dur: Math.round(data.duration || 0), kind: 'url', fileId: data.fileId || '' });
-        toast('Трек загружен');
+    toast('Загрузка…', 8000);
+    if (canReachBot()) {
+      const t = await uploadMedia(file, title);
+      if (!t) {
+        toast(uploadMedia.lastError || 'Не удалось загрузить', 6000);
       } else {
+        await addFavorite({ kind: 'url', title: t.title, artist: artist || t.artist || '', url: t.url, fileId: t.fileId || '', dur: t.dur || 0 });
+        toast('Трек загружен в хранилище');
+      }
+    } else {
+      try {
         const blobKey = 'blob_' + uid();
         await idbPut(blobKey, file);
         const dur = await probeDuration(file);
         await addFavorite({ title: title, artist: artist, url: '', dur: dur, kind: 'local', blobKey: blobKey });
         toast('Трек добавлен на это устройство');
+      } catch (err) {
+        toast('Не удалось сохранить файл на устройстве', 5000);
       }
-    } catch (err) {
-      toast('Не удалось загрузить файл');
     }
     e.target.value = '';
   });
@@ -2202,8 +2231,14 @@ function renderFavForm() {
   const sync = $('#fav-sync');
   if (sync) sync.addEventListener('click', async () => {
     toast('Синхронизация…', 5000);
-    const n = await syncBotFavorites();
-    toast(n ? 'Добавлено из бота: ' + n : 'Новых треков нет');
+    const r = await syncBotFavorites();
+    if (r.added) { toast('Добавлено из бота: ' + r.added + (r.total ? ' (всего у бота ' + r.total + ')' : ''), 4500); return; }
+    if (r.error === 'no-api') toast('В настройках не указан адрес бота', 4000);
+    else if (r.error === 'no-auth') toast('Бот не знает, кто вы: откройте журнал из бота или введите ключ админки в «Правка → Настройки»', 7000);
+    else if (r.error === 'forbidden') toast('Бот не пустил: проверьте ID владельца в настройках', 5000);
+    else if (r.error === 'http') toast('Бот ответил ' + r.status + (r.detail ? ': ' + r.detail : ''), 6000);
+    else if (r.error === 'net') toast('Нет связи с ботом: ' + (r.detail || 'проверьте адрес и интернет'), 6000);
+    else toast(r.total ? ('Бот: ' + r.total + ' треков, новых нет') : ('Бот ответил: треков нет (id ' + (r.myId || '?') + ')'), 6000);
   });
 }
 
@@ -2219,15 +2254,20 @@ function probeDuration(file) {
 }
 
 async function syncBotFavorites() {
-  if (!apiBase()) return 0;
+  if (!apiBase()) return { added: 0, error: 'no-api' };
+  if (!canReachBot()) return { added: 0, error: 'no-auth' };
   try {
-    const res = await fetch(apiBase() + '/favorites', {
-      headers: { 'X-Init-Data': initData() }
-    });
-    if (!res.ok) return 0;
-    const data = await res.json();
+    const res = await fetch(apiBase() + '/favorites', { headers: apiHeaders() });
+    let data = null;
+    try { data = await res.json(); } catch (e) {}
+    const detail = (data && data.error) || '';
+    if (res.status === 401) return { added: 0, error: 'no-auth', detail: detail };
+    if (res.status === 403) return { added: 0, error: 'forbidden', detail: detail };
+    if (!res.ok) return { added: 0, error: 'http', status: res.status, detail: detail };
+    const tracks = (data && data.tracks) || [];
     let added = 0;
-    (data.tracks || []).forEach(t => {
+    tracks.forEach(t => {
+      if (!t || !t.fileId) return;
       if (FAVS.some(f => f.fileId && f.fileId === t.fileId)) return;
       FAVS.push({
         id: uid(),
@@ -2242,9 +2282,9 @@ async function syncBotFavorites() {
     });
     if (added) await saveFavorites();
     renderFavorites();
-    return added;
+    return { added: added, total: tracks.length, myId: (data && data.id) || '', via: (data && data.via) || '' };
   } catch (e) {
-    return 0;
+    return { added: 0, error: 'net', detail: String((e && e.message) || e || '') };
   }
 }
 
@@ -2488,7 +2528,7 @@ function adminPostEditor() {
         : '') +
     '</div>').join('');
   html += '<div class="row-actions"><button class="btn" data-act="add-track">＋ Трек</button>' +
-    '<button class="btn quiet" data-act="add-track-file">↑ Файл с устройства</button>' +
+    '<label class="btn quiet" for="adm-track-file">↑ Файл с устройства</label>' +
     '<input type="file" id="adm-track-file" accept="audio/*">' +
   '</div>' +
   '<p class="hint">Только автор добавляет треки в пост. Прикреплённые здесь треки видны всем читателям.</p>';
@@ -2549,7 +2589,16 @@ function adminSettings() {
     '<label class="field"><span>Токен GitHub (хранится только здесь)</span>' +
       '<input id="gh-token" type="password" value="' + esc(localStorage.getItem(LSKEY.token) || '') + '" placeholder="github_pat_…"></label>' +
     '<div class="row-actions"><button class="btn" data-act="save-token">Сохранить токен</button></div>' +
-    '<p class="hint">Нужен токен с правом Contents: write только на этот репозиторий. Он сохраняется в памяти браузера и никогда не попадает в content.json.</p>';
+    '<p class="hint">Нужен токен с правом Contents: write только на этот репозиторий. Он сохраняется в памяти браузера и никогда не попадает в content.json.</p>' +
+
+    '<div class="feed-head" style="margin-top:44px"><span class="label">Ключ админки</span></div>' +
+    '<label class="field"><span>Ключ (тот же, что секрет ADMIN_KEY в воркере)</span>' +
+      '<input id="adm-key" type="text" value="' + esc(adminKey()) + '" placeholder="thc-adm-…" autocomplete="off"></label>' +
+    '<div class="row-actions">' +
+      '<button class="btn" data-act="save-admkey">Сохранить ключ</button>' +
+      '<button class="btn quiet" data-act="ping-bot">Проверить бота</button>' +
+    '</div>' +
+    '<p class="hint">Без ключа загрузка файлов и «Обновить из бота» работают только внутри Telegram. С ключом — в любом браузере. Ключ хранится в этом браузере и в content.json не попадает.</p>';
 }
 
 function adminPublish() {
@@ -2605,11 +2654,14 @@ function bindAdmin() {
     const track = await uploadMedia(file, file.name.replace(/\.[^.]+$/, ''));
     if (track) {
       p.tracks.push(track);
+      if (!FAVS.some(f => (track.url && f.url === track.url) || (track.fileId && f.fileId && f.fileId === track.fileId))) {
+        await addFavorite({ kind: 'url', title: track.title, artist: track.artist, url: track.url, fileId: track.fileId, dur: track.dur });
+      }
       DRAFT = true;
       renderAdmin();
-      toast('Трек прикреплён');
+      toast('Трек прикреплён и добавлен в избранное');
     } else {
-      toast('Не удалось загрузить');
+      toast(uploadMedia.lastError || 'Не удалось загрузить', 4500);
     }
     e.target.value = '';
   });
@@ -2627,7 +2679,7 @@ function bindAdmin() {
       renderAdmin();
       toast('Файл прикреплён');
     } else {
-      toast('Не удалось загрузить');
+      toast(uploadMedia.lastError || 'Не удалось загрузить', 4500);
     }
     e.target.value = '';
   });
@@ -2640,32 +2692,52 @@ function humanSize(b) {
 }
 
 async function uploadMedia(file, title, asTrack) {
+  uploadMedia.lastError = '';
+  if (!apiBase()) {
+    uploadMedia.lastError = 'В настройках не указан адрес бота — файл некуда загружать';
+    return null;
+  }
+  if (!canReachBot()) {
+    uploadMedia.lastError = 'Бот не знает, кто вы: откройте журнал из бота или введите ключ админки в «Правка → Настройки»';
+    return null;
+  }
+  let dur = 0;
+  try { dur = await probeDuration(file); } catch (e) {}
   try {
-    if (!apiBase()) {
-      toast('Подключите бота в настройках');
-      return null;
-    }
     const fd = new FormData();
     fd.append('file', file);
     fd.append('title', title || file.name);
+    fd.append('duration', String(dur || 0));
     const res = await fetch(apiBase() + '/upload', {
       method: 'POST',
-      headers: { 'X-Init-Data': initData() },
+      headers: apiHeaders(),
       body: fd
     });
-    if (!res.ok) return null;
-    const data = await res.json();
+    let data = null;
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok) {
+      const why = (data && data.error) ? data.error : '';
+      if (res.status === 401) uploadMedia.lastError = 'Бот не узнал вас (401): введите ключ админки или откройте журнал из бота';
+      else if (res.status === 403) uploadMedia.lastError = 'Бот не пустил (403): ваш ID не в списке владельцев';
+      else uploadMedia.lastError = 'Бот ответил ' + res.status + (why ? ': ' + why : '');
+      return null;
+    }
+    if (!data || !data.url) {
+      uploadMedia.lastError = 'Бот не вернул адрес файла — проверьте хранилище MEDIA в воркере';
+      return null;
+    }
     if (asTrack === false) return { url: data.url };
     return {
       id: uid(),
       kind: 'url',
       title: title || file.name,
-      artist: '',
+      artist: data.artist || '',
       url: data.url,
-      fileId: data.fileId || '',
-      dur: Math.round(data.duration || 0)
+      fileId: data.fileId || data.key || '',
+      dur: Math.round(data.duration || dur || 0)
     };
   } catch (e) {
+    uploadMedia.lastError = 'Нет связи с ботом: ' + String((e && e.message) || 'проверьте адрес и интернет');
     return null;
   }
 }
@@ -2784,6 +2856,31 @@ document.addEventListener('click', async (e) => {
       if (t) { localStorage.setItem(LSKEY.token, t.value.trim()); toast('Токен сохранён'); }
       break;
     }
+    case 'save-admkey': {
+      const el = $('#adm-key');
+      if (!el) break;
+      const v = el.value.trim();
+      if (v) localStorage.setItem(LSKEY.admkey, v);
+      else localStorage.removeItem(LSKEY.admkey);
+      toast(v ? 'Ключ админки сохранён' : 'Ключ админки удалён');
+      break;
+    }
+    case 'ping-bot': {
+      if (!apiBase()) { toast('Сначала укажите адрес API бота'); ADMINTAB = 'settings'; renderAdmin(); break; }
+      toast('Проверка бота…', 6000);
+      try {
+        const hres = await fetch(apiBase() + '/health', { headers: apiHeaders() });
+        const h = await hres.json().catch(() => null);
+        const r = await syncBotFavorites();
+        if (r.error === 'no-auth') toast('Бот на связи (ok=' + !!(h && h.ok) + '), но не узнал вас: нужен ключ админки', 7000);
+        else if (r.error === 'http') toast('Бот на связи, избранное: ошибка ' + r.status + (r.detail ? ' — ' + r.detail : ''), 7000);
+        else if (r.error) toast('Проверка не прошла: ' + r.error + (r.detail ? ' — ' + r.detail : ''), 7000);
+        else toast('Бот на связи. Ключ на сервере: ' + ((h && h.key) ? 'есть' : 'НЕ задан') + '. Треков у бота: ' + (r.total || 0) + ', добавлено: ' + r.added, 8000);
+      } catch (e) {
+        toast('Бот недоступен: ' + String((e && e.message) || 'нет связи'), 7000);
+      }
+      break;
+    }
     case 'save-draft':
       localStorage.setItem(LSKEY.draft, JSON.stringify(EDIT));
       DRAFT = true;
@@ -2815,7 +2912,8 @@ document.addEventListener('click', async (e) => {
       renderAdmin();
       break;
   }
-  if (btn.dataset.act !== 'set-pass' && btn.dataset.act !== 'save-token' && btn.dataset.act !== 'publish' && btn.dataset.act !== 'export' && btn.dataset.act !== 'logout') {
+  const noDraft = ['set-pass', 'save-token', 'save-admkey', 'ping-bot', 'publish', 'export', 'logout'];
+  if (noDraft.indexOf(btn.dataset.act) < 0) {
     DRAFT = true;
   }
 });
