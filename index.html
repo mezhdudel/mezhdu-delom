@@ -1555,7 +1555,79 @@ const screens = $$('.screen');
 const tabs = $$('.tabbar button');
 const MENU_SCREENS = ['screen-settings', 'screen-admin'];
 
+/* ============================================================
+   ПАМЯТЬ МЕСТА ЧТЕНИЯ
+   Свернул Mini App или ушёл из статьи — при следующем открытии
+   возвращаемся туда, где остановились. Дочитал до конца — с начала.
+   ============================================================ */
+const READPOS_KEY = 'thc:readpos';
+let VIEWED_POST = null;
+
+function readPosAll() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(READPOS_KEY) || '{}');
+    return (raw && typeof raw === 'object') ? raw : {};
+  } catch (e) { return {}; }
+}
+
+function readPosSet(id, y) {
+  if (!id) return;
+  const map = readPosAll();
+  const k = String(id);
+  delete map[k];
+  if (y > 40) map[k] = Math.round(y);
+  const keys = Object.keys(map);
+  keys.slice(0, Math.max(0, keys.length - 80)).forEach(x => { delete map[x]; });
+  try { localStorage.setItem(READPOS_KEY, JSON.stringify(map)); } catch (e) {}
+}
+
+function readPosGet(id) {
+  const v = readPosAll()[String(id)];
+  return typeof v === 'number' ? v : 0;
+}
+
+function onArticleScreen() {
+  const s = $('#screen-article');
+  return !!(s && s.classList.contains('active'));
+}
+
+function saveReadingPlace() {
+  if (!VIEWED_POST || !onArticleScreen()) return;
+  const y = window.scrollY || document.documentElement.scrollTop || 0;
+  const max = document.documentElement.scrollHeight - window.innerHeight;
+  /* дочитал до конца — в следующий раз начнёт сначала */
+  readPosSet(VIEWED_POST.id, (max > 240 && y >= max - 120) ? 0 : y);
+}
+
+function restoreReadingPlace(post) {
+  const target = readPosGet(post.id);
+  if (target < 40) return;
+  let mine = null, tries = 0;
+  const step = () => {
+    if (!VIEWED_POST || String(VIEWED_POST.id) !== String(post.id)) return;   /* открыли другую */
+    if (!onArticleScreen()) return;
+    const now = window.scrollY || document.documentElement.scrollTop || 0;
+    if (mine !== null && Math.abs(now - mine) > 24) return;                   /* читатель листает сам */
+    const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const y = Math.min(target, max);
+    window.scrollTo(0, y);
+    mine = window.scrollY || document.documentElement.scrollTop || 0;
+    if (y >= target || ++tries > 6) return;
+    setTimeout(step, tries < 3 ? 120 : 350);                                  /* контент дорисовывается */
+  };
+  requestAnimationFrame(step);
+}
+
+let posTimer = 0;
+window.addEventListener('scroll', () => {
+  if (posTimer || !onArticleScreen()) return;
+  posTimer = setTimeout(() => { posTimer = 0; saveReadingPlace(); }, 900);
+}, { passive: true });
+window.addEventListener('pagehide', saveReadingPlace);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveReadingPlace(); });
+
 function go(id) {
+  if (id !== 'screen-article') saveReadingPlace();
   screens.forEach(s => s.classList.toggle('active', s.id === id));
   tabs.forEach(b => {
     if (b.dataset.screen) b.classList.toggle('active', b.dataset.screen === id);
@@ -1601,6 +1673,7 @@ function postQueue(post) {
 
 function renderArticle(post) {
   Player.stopAll();
+  VIEWED_POST = post;
   const isMusic = isMusicPost(post);
   const queue = postQueue(post);
 
@@ -1727,8 +1800,9 @@ function openArticle(id) {
   const post = CONTENT.posts.find(p => String(p.id) === String(id));
   if (!post) return;
   CURRENT_POST = post;
-  renderArticle(post);
   go('screen-article');
+  renderArticle(post);
+  restoreReadingPlace(post);
   if (isTelegram && tg.BackButton) {
     try { tg.BackButton.show(); } catch (e) {}
   }
