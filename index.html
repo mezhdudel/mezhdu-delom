@@ -3013,6 +3013,7 @@ document.addEventListener('click', async (e) => {
 });
 
 async function publish() {
+  const known = (CONTENT.posts || []).map(p => String(p.id));
   const adminText = EDIT.settings.adminIdsText;
   if (adminText != null) {
     EDIT.settings.adminIds = String(adminText).split(',').map(s => s.trim()).filter(Boolean);
@@ -3051,10 +3052,30 @@ async function publish() {
     localStorage.removeItem(LSKEY.draft);
     DRAFT = false;
     renderAll();
+    await notifySubscribers(known);
     toast('Опубликовано');
   } catch (err) {
     toast('Нет связи с GitHub');
   }
+}
+
+/* новый пост в публикации → уведомление подписчикам бота */
+async function notifySubscribers(known) {
+  if (!canReachBot()) return;
+  const fresh = (CONTENT.posts || []).filter(p => known.indexOf(String(p.id)) < 0);
+  if (!fresh.length) return;
+  try {
+    const res = await fetch(apiBase() + '/notify', {
+      method: 'POST',
+      headers: apiHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        posts: fresh.map(p => ({ id: p.id, title: p.title, dek: p.dek || (p.preview || '').slice(0, 200) }))
+      })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (d && d.sent) toast('Уведомление ушло подписчикам: ' + d.sent);
+    else if (d && d.subscribers === 0) toast('Новый пост. Подписчиков пока нет');
+  } catch (e) {}
 }
 
 /* ============================================================
