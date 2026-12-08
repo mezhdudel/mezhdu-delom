@@ -379,16 +379,6 @@ body {
   max-width: 46ch;
 }
 
-.article-body p.dropcap::first-letter {
-  font-family: var(--display);
-  font-weight: 400;
-  font-size: 3.1em;
-  line-height: .8;
-  float: left;
-  padding: 2px 10px 0 0;
-  color: var(--muted);
-}
-
 .pullquote {
   font-family: var(--serif);
   font-weight: 300;
@@ -1611,7 +1601,6 @@ function postQueue(post) {
 
 function renderArticle(post) {
   Player.stopAll();
-  const first = post.body.find(b => b.t === 'p');
   const isMusic = isMusicPost(post);
   const queue = postQueue(post);
 
@@ -1628,8 +1617,7 @@ function renderArticle(post) {
   html += '<div class="article-body">';
   post.body.forEach(b => {
     if (b.t === 'p') {
-      const cls = (b === first) ? ' class="dropcap"' : '';
-      html += '<p' + cls + '>' + esc(b.text) + '</p>';
+      html += '<p>' + esc(b.text) + '</p>';
     } else {
       html += '<blockquote class="pullquote">' + esc(b.text) + '</blockquote>';
     }
