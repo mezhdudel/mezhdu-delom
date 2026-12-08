@@ -32,7 +32,7 @@
       "kicker": "Музыка",
       "title": "Что мы теряем, когда слушаем музыку в случайном порядке.",
       "dek": "",
-      "date": "8 декабря 2026 г.",
+      "date": "8 декабря",
       "minutes": 5,
       "preview": "Как появился альбомный формат, почему порядок песен имеет значение и что происходит с музыкальным замыслом в эпоху стриминга.",
       "music": false,
@@ -46,8 +46,8 @@
         {
           "id": "phwmtgk",
           "kind": "url",
-          "title": "Airbag",
-          "artist": "Radiohead",
+          "title": "Radiohead",
+          "artist": "Airbag",
           "url": "https://quiet-hour-bot.mezhdu-delom.workers.dev/media/tg/CQACAgIAAxkBAAMkaxcq6NfE8qgnorG7Z7dHZGE08aAAApGnAAJlicBIlQO9G1XxTx89BA",
           "dur": 287,
           "fileId": "CQACAgIAAxkBAAMkaxcq6NfE8qgnorG7Z7dHZGE08aAAApGnAAJlicBIlQO9G1XxTx89BA"
@@ -55,8 +55,8 @@
         {
           "id": "nojfq9m",
           "kind": "url",
-          "title": "Paranoid Android",
-          "artist": "Radiohead",
+          "title": "Radiohead",
+          "artist": "Paranoid Android",
           "url": "https://quiet-hour-bot.mezhdu-delom.workers.dev/media/tg/CQACAgIAAxkBAAMmaxcrS0llVbSYBHHmKZ7RRHqw77UAApSnAAJlicBIneEr2TP-qLs9BA",
           "dur": 383,
           "fileId": "CQACAgIAAxkBAAMmaxcrS0llVbSYBHHmKZ7RRHqw77UAApSnAAJlicBIneEr2TP-qLs9BA"
