@@ -1436,9 +1436,10 @@ function isFlagged(list, id) { return list.indexOf(String(id)) >= 0; }
    многоточие — только когда текст обрезан */
 function previewInfo(p) {
   let t = String(p.preview || firstSentence(p) || '').trim();
-  let cut = /[….]+$/.test(t) || (!p.preview && t.length >= 190);
-  t = t.replace(/[\s]*[….]+$/, '').replace(/[\s.,;:—–-]+$/, '').trim();
+  /* обрезанным считаем только настоящий обрез: «…» или две+ точки подряд */
+  let cut = /…$/.test(t) || /\.{2,}$/.test(t) || (!p.preview && t.length >= 190);
   let mark = cut ? '…' : '.';
+  t = t.replace(/[\s]*…$/, '').replace(/[\s]*\.{2,}$/, '').replace(/[\s.,;:—–-]+$/, '').trim();
   if (/[!?]$/.test(t)) mark = '';
   return { text: t, mark: mark };
 }
