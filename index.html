@@ -3110,10 +3110,13 @@ async function boot() {
 
   if (/admin/i.test(location.hash) && allowAdmin) go('screen-admin');
 
-  const pm = /post=([^&]+)/.exec(location.hash);
-  if (pm) {
-    const pid = decodeURIComponent(pm[1]);
-    if (CONTENT.posts.some(p => String(p.id) === pid)) openArticle(pid);
+  /* пост открывается и по ?post=<id> (ссылка из уведомления бота), и по #post=<id> */
+  const qm = new URLSearchParams(location.search).get('post');
+  const hm = /(?:#|&)post=([^&]+)/.exec(location.hash);
+  const pid = qm || (hm ? hm[1] : '');
+  if (pid) {
+    const id = decodeURIComponent(pid);
+    if (CONTENT.posts.some(p => String(p.id) === id)) openArticle(id);
   }
 }
 
