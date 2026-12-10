@@ -11,15 +11,20 @@
 <style>
 /* ============================================================
    «МЕЖДУ ДЕЛОМ» — ролик о журнале, 1080×1920, 30 секунд
-   Те же шрифты и цвета, что в мини-приложении:
-   Literata + Manrope, тёплый камень #F3F2EF, графит #232220.
+   Типографика взята из мини-приложения один в один:
+   Manrope 200 · .3em — словесный знак (мастхед);
+   Manrope 500 · .2em — бегущая строка и подписи;
+   Literata 500 · -.005em — заголовки;
+   Literata 400 — лид и подписи под заголовками.
+   Цвета: лист #F3F2EF, графит #232220, тихий серый .48,
+   волосяная линия .16. Курсива в приложении нет — здесь тоже.
    ============================================================ */
 
 :root {
   --paper:    #F3F2EF;
   --ink:      #232220;
   --muted:    rgba(35,34,32,.64);
-  --soft:     rgba(35,34,32,.45);
+  --soft:     rgba(35,34,32,.48);
   --hairline: rgba(35,34,32,.16);
   --display:  "Literata", Georgia, "Times New Roman", serif;
   --text:     "Manrope", -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -74,10 +79,10 @@ html, body {
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: radial-gradient(120% 78% at 50% 26%, rgba(255,255,255,.34), rgba(35,34,32,.06) 100%);
+  background: radial-gradient(120% 78% at 50% 26%, rgba(255,255,255,.32), rgba(35,34,32,.05) 100%);
 }
 
-/* ---------- шапка ---------- */
+/* ---------- бегущая строка ---------- */
 
 .masthead {
   position: absolute;
@@ -98,11 +103,13 @@ html, body {
   transform-origin: center;
   animation: ruleIn 1.6s cubic-bezier(.2,.8,.2,1) .15s both;
 }
+/* как .art-logo в приложении: Manrope 500, разрядка .2em */
 .masthead .name {
   font-family: var(--text);
   font-weight: 500;
-  font-size: 24px;
-  letter-spacing: .42em;
+  font-size: 22px;
+  letter-spacing: .2em;
+  text-indent: .2em;
   text-transform: uppercase;
   white-space: nowrap;
   animation: tracking 2.4s cubic-bezier(.2,.8,.2,1) both;
@@ -114,8 +121,9 @@ html, body {
   right: 120px;
   z-index: 2;
   font-family: var(--text);
-  font-size: 17px;
-  letter-spacing: .3em;
+  font-weight: 500;
+  font-size: 16px;
+  letter-spacing: .22em;
   color: var(--soft);
   font-variant-numeric: tabular-nums;
   transition: opacity .5s ease;
@@ -123,7 +131,7 @@ html, body {
 .counter b { font-weight: 500; color: var(--muted); }
 
 @keyframes ruleIn { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
-@keyframes tracking { from { letter-spacing: .82em; opacity: 0; } to { letter-spacing: .42em; opacity: 1; } }
+@keyframes tracking { from { letter-spacing: .6em; opacity: 0; } to { letter-spacing: .2em; opacity: 1; } }
 
 /* ---------- сцены ---------- */
 
@@ -144,12 +152,14 @@ html, body {
 .scene.on { opacity: 1; visibility: visible; }
 .scene.center { align-items: center; text-align: center; }
 
+/* как .label в приложении: Manrope 500, разрядка .22em */
 .label {
   font-family: var(--text);
   font-weight: 500;
   font-size: 20px;
   line-height: 1.4;
-  letter-spacing: .3em;
+  letter-spacing: .22em;
+  text-indent: .22em;
   text-transform: uppercase;
   color: var(--muted);
   opacity: 0;
@@ -180,41 +190,43 @@ html, body {
 }
 @keyframes rise { to { transform: translateY(0); opacity: 1; } }
 
+/* как .article-title: Literata 500, разрядка -.005em, строки 1.16 */
 .title {
   font-family: var(--display);
-  font-weight: 300;
-  font-size: 98px;
-  line-height: 1.14;
-  letter-spacing: -.012em;
+  font-weight: 500;
+  font-size: 92px;
+  line-height: 1.16;
+  letter-spacing: -.005em;
 }
-.title em { font-style: italic; }
 
+/* как .article-dek: Literata 400 */
 .sub {
-  margin-top: 54px;
+  margin-top: 52px;
   font-family: var(--display);
-  font-style: italic;
-  font-weight: 300;
-  font-size: 36px;
-  line-height: 1.44;
+  font-weight: 400;
+  font-size: 33px;
+  line-height: 1.55;
   color: var(--muted);
-  max-width: 760px;
+  max-width: 780px;
   opacity: 0;
   transform: translateY(14px);
 }
 .scene.on .sub { animation: fadeUp 1.3s ease forwards; animation-delay: 1.05s; }
 
-/* ---------- 1: заставка ---------- */
+/* ---------- 1: словесный знак ---------- */
 
-.s1 .big {
-  font-family: var(--display);
-  font-weight: 300;
-  font-size: 152px;
-  line-height: 1.02;
-  letter-spacing: -.025em;
+.s1 .wordmark {
+  font-family: var(--text);
+  font-weight: 200;
+  font-size: 138px;
+  line-height: 1.0;
+  letter-spacing: .3em;
+  text-indent: .3em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
-.s1 .big .line:last-child { font-style: italic; }
 .s1 .mark {
-  margin-top: 64px;
+  margin-top: 62px;
   width: 132px;
   height: 1px;
   background: var(--ink);
@@ -223,10 +235,12 @@ html, body {
 }
 .s1.on .mark { animation: hairIn 1.7s cubic-bezier(.2,.8,.2,1) forwards; animation-delay: 1.15s; }
 .s1 .place {
-  margin-top: 26px;
+  margin-top: 28px;
   font-family: var(--text);
+  font-weight: 500;
   font-size: 18px;
-  letter-spacing: .34em;
+  letter-spacing: .22em;
+  text-indent: .22em;
   text-transform: uppercase;
   color: var(--soft);
   opacity: 0;
@@ -235,16 +249,16 @@ html, body {
 
 /* ---------- 2, 3: крупные фразы ---------- */
 
-.s2 .lead { font-size: 104px; }
+.s2 .lead { font-size: 100px; }
 
 /* ---------- 4: правила ---------- */
 
-.s4 .rows { margin-top: 62px; width: 100%; }
+.s4 .rows { margin-top: 58px; width: 100%; }
 .s4 .row {
   display: flex;
   align-items: baseline;
   gap: 34px;
-  padding: 32px 0;
+  padding: 34px 0;
   border-top: 1px solid var(--hairline);
   opacity: 0;
   transform: translateY(16px);
@@ -253,18 +267,19 @@ html, body {
 .s4.on .row { animation: fadeUp 1.15s cubic-bezier(.2,.8,.2,1) forwards; animation-delay: calc(.65s + var(--i) * .38s); }
 .s4 .num {
   font-family: var(--text);
-  font-size: 17px;
-  letter-spacing: .24em;
+  font-weight: 500;
+  font-size: 16px;
+  letter-spacing: .22em;
   color: var(--soft);
   flex: none;
-  width: 58px;
+  width: 56px;
 }
 .s4 .txt {
   font-family: var(--display);
-  font-size: 46px;
-  line-height: 1.3;
+  font-weight: 400;
+  font-size: 52px;
+  line-height: 1.25;
 }
-.s4 .txt em { font-style: italic; }
 
 /* ---------- 5: три темы ---------- */
 
@@ -274,7 +289,7 @@ html, body {
   justify-content: space-between;
   gap: 40px;
   width: 100%;
-  padding: 30px 0;
+  padding: 32px 0;
   border-top: 1px solid var(--hairline);
   opacity: 0;
   transform: translateY(14px);
@@ -283,17 +298,18 @@ html, body {
 .s5.on .word-row { animation: fadeUp 1.15s cubic-bezier(.2,.8,.2,1) forwards; animation-delay: calc(.5s + var(--i) * .34s); }
 .s5 .topic {
   font-family: var(--display);
-  font-size: 62px;
+  font-weight: 500;
+  font-size: 58px;
   line-height: 1.16;
-  font-weight: 300;
+  letter-spacing: -.005em;
 }
 .s5 .note {
   font-family: var(--display);
-  font-style: italic;
-  font-size: 27px;
+  font-weight: 400;
+  font-size: 26px;
   color: var(--muted);
   text-align: right;
-  max-width: 380px;
+  max-width: 400px;
   line-height: 1.35;
 }
 
@@ -303,7 +319,7 @@ html, body {
   display: flex;
   gap: 74px;
   width: 100%;
-  margin-top: 58px;
+  margin-top: 54px;
   opacity: 0;
   transform: translateY(16px);
 }
@@ -315,28 +331,30 @@ html, body {
 }
 .s6 .sample .aa {
   font-family: var(--display);
-  font-weight: 300;
-  font-size: 96px;
+  font-weight: 500;
+  font-size: 92px;
   line-height: 1.1;
+  letter-spacing: -.005em;
 }
 .s6 .sample.man .aa {
   font-family: var(--text);
   font-weight: 200;
-  font-size: 84px;
+  font-size: 86px;
   letter-spacing: .04em;
 }
 .s6 .sample .who {
   margin-top: 18px;
   font-family: var(--text);
-  font-size: 16px;
-  letter-spacing: .26em;
+  font-weight: 500;
+  font-size: 15px;
+  letter-spacing: .22em;
   text-transform: uppercase;
   color: var(--soft);
 }
 .s6 .palette {
   display: flex;
   gap: 26px;
-  margin-top: 60px;
+  margin-top: 58px;
   opacity: 0;
   transform: translateY(14px);
 }
@@ -352,33 +370,33 @@ html, body {
 .s6 .sw .cap {
   margin-top: 14px;
   font-family: var(--text);
-  font-size: 15px;
-  letter-spacing: .24em;
+  font-weight: 500;
+  font-size: 14px;
+  letter-spacing: .22em;
   text-transform: uppercase;
   color: var(--soft);
 }
 
-/* ---------- 7: расписание ---------- */
+/* ---------- 7: время ---------- */
 
 .s7 .clock {
   font-family: var(--display);
-  font-size: 132px;
-  font-weight: 300;
-  line-height: 1;
-  letter-spacing: -.02em;
+  font-weight: 500;
+  font-size: 126px;
+  line-height: 1.1;
+  letter-spacing: -.005em;
 }
-.s7 .clock em { font-style: italic; }
 
 /* ---------- 8: кнопка ---------- */
 
 .s8 { align-items: flex-start; }
-.s8 .promise { font-size: 96px; }
+.s8 .promise { font-size: 92px; }
 .s8 .under {
-  margin-top: 42px;
+  margin-top: 40px;
   font-family: var(--display);
-  font-style: italic;
-  font-size: 32px;
-  line-height: 1.42;
+  font-weight: 400;
+  font-size: 30px;
+  line-height: 1.5;
   color: var(--muted);
   max-width: 740px;
   opacity: 0;
@@ -389,14 +407,15 @@ html, body {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 28px;
-  margin-top: 78px;
-  padding: 36px 64px;
+  gap: 26px;
+  margin-top: 74px;
+  padding: 34px 62px;
   border: 1px solid var(--ink);
   font-family: var(--text);
-  font-size: 24px;
+  font-size: 23px;
   font-weight: 500;
-  letter-spacing: .24em;
+  letter-spacing: .2em;
+  text-indent: .2em;
   text-transform: uppercase;
   color: var(--ink);
   text-decoration: none;
@@ -435,8 +454,9 @@ html, body {
   justify-content: space-between;
   gap: 24px;
   font-family: var(--text);
-  font-size: 17px;
-  letter-spacing: .26em;
+  font-weight: 500;
+  font-size: 15px;
+  letter-spacing: .22em;
   text-transform: uppercase;
   color: var(--soft);
 }
@@ -503,34 +523,33 @@ html, body {
 
     <div class="scenes" id="scenes">
 
-      <!-- 1 · имя -->
+      <!-- 1 · словесный знак -->
       <section class="scene s1" data-hold="3500">
-        <div class="big">
+        <div class="wordmark">
           <div class="line"><span class="word" style="--i:0">Между</span></div>
-          <div class="line"><span class="word" style="--i:1">делом.</span></div>
+          <div class="line"><span class="word" style="--i:1">делом</span></div>
         </div>
         <div class="mark"></div>
         <div class="place">Цифровой журнал · Est. 2026</div>
       </section>
 
-      <!-- 2 · для кого -->
+      <!-- 2 · обет -->
       <section class="scene s2" data-hold="3700">
-        <div class="label" style="margin-bottom:40px">О журнале</div>
+        <div class="label" style="margin-bottom:38px">О журнале</div>
         <h2 class="title lead">
-          <span class="line"><span class="word" style="--i:0">Журнал</span> <span class="word" style="--i:1">для</span> <span class="word" style="--i:2">тех,</span></span>
-          <span class="line"><span class="word" style="--i:3">кто</span> <span class="word" style="--i:4">читает</span></span>
-          <span class="line"><span class="word" style="--i:5"><em>не&nbsp;спеша.</em></span></span>
+          <span class="line"><span class="word" style="--i:0">Тексты,</span></span>
+          <span class="line"><span class="word" style="--i:1">которые</span> <span class="word" style="--i:2">хочется</span></span>
+          <span class="line"><span class="word" style="--i:3">дочитать.</span></span>
         </h2>
       </section>
 
       <!-- 3 · ритм -->
       <section class="scene s3" data-hold="3500">
-        <div class="label" style="margin-bottom:40px">Ритм</div>
+        <div class="label" style="margin-bottom:38px">Ритм</div>
         <h2 class="title">
-          <span class="line"><span class="word" style="--i:0">Один</span> <span class="word" style="--i:1">материал</span></span>
-          <span class="line"><span class="word" style="--i:2">в</span> <span class="word" style="--i:3">день</span> <span class="word" style="--i:4">—</span> <span class="word" style="--i:5">и</span></span>
-          <span class="line"><span class="word" style="--i:6">ни</span> <span class="word" style="--i:7">одного</span></span>
-          <span class="line"><span class="word" style="--i:8"><em>лишнего слова.</em></span></span>
+          <span class="line"><span class="word" style="--i:0">Одна</span> <span class="word" style="--i:1">история</span></span>
+          <span class="line"><span class="word" style="--i:2">к</span> <span class="word" style="--i:3">вечеру.</span></span>
+          <span class="line"><span class="word" style="--i:4">Не</span> <span class="word" style="--i:5">больше.</span></span>
         </h2>
       </section>
 
@@ -538,19 +557,19 @@ html, body {
       <section class="scene s4" data-hold="3700">
         <div class="label">Правила журнала</div>
         <div class="rows">
-          <div class="row" style="--i:0"><span class="num">01</span><span class="txt">Никакого <em>шума</em></span></div>
-          <div class="row" style="--i:1"><span class="num">02</span><span class="txt">Никакой бесконечной <em>ленты</em></span></div>
-          <div class="row" style="--i:2"><span class="num">03</span><span class="txt">Никакой <em>спешки</em></span></div>
+          <div class="row" style="--i:0"><span class="num">01</span><span class="txt">Рекламы нет</span></div>
+          <div class="row" style="--i:1"><span class="num">02</span><span class="txt">Повестки нет</span></div>
+          <div class="row" style="--i:2"><span class="num">03</span><span class="txt">Спешки нет</span></div>
         </div>
       </section>
 
       <!-- 5 · три темы -->
       <section class="scene s5" data-hold="3500">
-        <div class="label" style="margin-bottom:44px">О чём мы пишем</div>
+        <div class="label" style="margin-bottom:42px">О чём мы пишем</div>
         <div style="width:100%">
           <div class="word-row" style="--i:0"><span class="topic">Музыка</span><span class="note">Слушайте прямо в тексте</span></div>
-          <div class="word-row" style="--i:1"><span class="topic">Книги</span><span class="note">Что стоит открыть вечером</span></div>
-          <div class="word-row" style="--i:2"><span class="topic">Тишина</span><span class="note">Читайте без уведомлений</span></div>
+          <div class="word-row" style="--i:1"><span class="topic">Книги</span><span class="note">Полка на вечер</span></div>
+          <div class="word-row" style="--i:2"><span class="topic">Тишина</span><span class="note">Редкая роскошь</span></div>
         </div>
       </section>
 
@@ -576,21 +595,22 @@ html, body {
 
       <!-- 7 · время -->
       <section class="scene s7" data-hold="3600">
-        <div class="label" style="margin-bottom:44px">Когда читать</div>
+        <div class="label" style="margin-bottom:42px">Когда читать</div>
         <div class="clock">
-          <span class="line"><span class="word" style="--i:0">Тихий</span> <span class="word" style="--i:1"><em>час.</em></span></span>
+          <span class="line"><span class="word" style="--i:0">Тихий</span></span>
+          <span class="line"><span class="word" style="--i:1">час.</span></span>
         </div>
-        <p class="sub">Новый номер каждый вечер. Пять минут — и вы в курсе, без остатка в ленте.</p>
+        <p class="sub">Каждый вечер — новый номер. Пять минут, и день на месте.</p>
       </section>
 
       <!-- 8 · кнопка -->
       <section class="scene s8" data-hold="4800">
-        <div class="label" style="margin-bottom:38px">Между делом · в Telegram</div>
+        <div class="label" style="margin-bottom:36px">Между делом · в Telegram</div>
         <h2 class="title promise">
           <span class="line"><span class="word" style="--i:0">Читайте</span> <span class="word" style="--i:1">там,</span></span>
-          <span class="line"><span class="word" style="--i:2">где</span> <span class="word" style="--i:3">вам</span> <span class="word" style="--i:4"><em>удобно.</em></span></span>
+          <span class="line"><span class="word" style="--i:2">где</span> <span class="word" style="--i:3">вам</span> <span class="word" style="--i:4">удобно.</span></span>
         </h2>
-        <p class="under">Журнал живёт в Telegram: откройте один раз — и новые номера придут сами.</p>
+        <p class="under">Откройте журнал один раз — и он всегда будет под рукой.</p>
         <a class="cta" id="cta" href="https://t.me/daymuse_bot" target="_blank" rel="noopener">
           <span>Открыть журнал</span><span class="arrow">↗</span>
         </a>
@@ -685,6 +705,41 @@ html, body {
   /* служебное для съёмки: promoShow(0…7) — сцена на паузе, promoPlay() — с начала */
   window.promoShow = (n) => { stop(); index = Math.max(0, Math.min(scenes.length - 1, n)); show(index); stop(); };
   window.promoPlay = () => start(0);
+
+  /* кадр по времени: promoSeek(мс) — состояние ролика на этой миллисекунде.
+     Нужно для записи видео: кадр за кадром, без пропусков и рывков. */
+  const startsAt = (() => {
+    let acc = 0;
+    return scenes.map(s => { const st = acc; acc += (+s.dataset.hold || 0); return st; });
+  })();
+
+  window.promoSeek = (ms) => {
+    stop();
+    const T = Math.max(0, Math.min(TOTAL - 1, ms));
+
+    scenes.forEach((s, k) => {
+      const vis = T >= startsAt[k] && T < startsAt[k] + (+s.dataset.hold || 0);
+      s.classList.add('on');
+      s.style.opacity = vis ? '1' : '0';
+      s.style.visibility = vis ? 'visible' : 'hidden';
+    });
+
+    frame.classList.toggle('intro', T < (+scenes[0].dataset.hold || 0));
+    counter.innerHTML = '<b>' + pad(Math.max(1, startsAt.filter(s => s <= T).length)) + '</b> / ' + pad(scenes.length);
+
+    rail.style.transition = 'none';
+    rail.style.width = (T / TOTAL * 100) + '%';
+
+    document.getAnimations().forEach(a => {
+      const el = a.effect && a.effect.target;
+      const scene = el && el.closest ? el.closest('.scene') : null;
+      const k = scene ? scenes.indexOf(scene) : -1;
+      const local = k >= 0 ? T - startsAt[k] : T;
+      try { a.pause(); a.currentTime = Math.max(0, local); } catch (err) {}
+    });
+
+    return T;
+  };
 
   /* ?scene=5 — открыть на пятой сцене, ?still — все сцены без анимаций */
   const qs = new URLSearchParams(location.search);
